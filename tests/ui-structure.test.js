@@ -899,3 +899,18 @@ test('pg-tx-ui.js releases the page on pagehide with a keepalive request', () =>
   assert.match(js, /keepalive:\s*true/);
   assert.match(js, /\/api\/tx\/release/);
 });
+
+test('results bar has a full-window toggle in static and dynamic panels', () => {
+  const html = readHtml();
+
+  for (const id of ['msFullBtn', 'pgFullBtn']) assert.match(html, new RegExp(`id="${id}"`));
+  assert.match(html, /id="\$\{id\}FullBtn"/);
+  assert.match(html, /id="\$\{id\}FullCloseBtn"/);
+  assert.equal(count(html, /toggleResultsFullscreen\(/g) >= 4, true);
+  assert.match(html, /side \+ 'FullBtn'/);
+  for (const fn of ['openResultsFullscreen', 'closeResultsFullscreen', 'toggleResultsFullscreen']) {
+    assert.match(html, new RegExp(`function ${fn}\\(`));
+  }
+  assert.match(html, /\.results-area\.results-fullscreen\s*\{/);
+  assert.match(html, /prefers-reduced-motion: reduce\) \{ \.results-area\.results-fullscreen/);
+});
