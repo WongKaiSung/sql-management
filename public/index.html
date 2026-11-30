@@ -616,9 +616,13 @@
     position: relative;
     scrollbar-width: thin;
     scrollbar-color: var(--border) transparent;
+    container-type: size; /* lets .stmt-body size itself to the pane (cqh) */
   }
   .results-scroll > .empty-state { min-height: 100%; display: grid; place-items: center; }
   .stmt-body { overflow: auto; }
+  /* The header (th, position:sticky) freezes against .stmt-body, its own scroller. Cap that
+     scroller to the pane so the outer .results-scroll never scrolls it (and the header) away. */
+  .stmt-body { max-height: min(50vh, max(160px, calc(100cqh - 64px))); }
 
   /* Sticky horizontal scrollbar pinned to the bottom of the visible result pane.
      Mirrors the active stmt-body's scrollLeft so wide tables can be scrolled
@@ -1528,7 +1532,8 @@ th:hover .th-stats-icon, .th-stats-icon:hover { opacity: 1; color: var(--cyan); 
 }
 .col-resize-handle:hover { background: var(--blue); opacity: 0.5; }
 body.col-resize-active, body.col-resize-active * { cursor: col-resize !important; user-select: none !important; }
-table.result-table th { position: relative; overflow: visible; }
+/* sticky (not relative): still the containing block for .col-resize-handle, and keeps the header frozen. */
+table.result-table th { position: sticky; top: 0; overflow: visible; }
 
 /* ── Snippets popover ── */
 .snippets-popover {

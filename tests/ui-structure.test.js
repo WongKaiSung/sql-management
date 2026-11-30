@@ -914,3 +914,11 @@ test('results bar has a full-window toggle in static and dynamic panels', () => 
   assert.match(html, /\.results-area\.results-fullscreen\s*\{/);
   assert.match(html, /prefers-reduced-motion: reduce\) \{ \.results-area\.results-fullscreen/);
 });
+
+test('result table header stays frozen: no later rule turns th back to position:relative', () => {
+  const html = readHtml();
+
+  assert.doesNotMatch(html, /table\.result-table th\s*\{[^}]*position:\s*relative/);
+  assert.match(html, /table\.result-table th\s*\{\s*position:\s*sticky;\s*top:\s*0/);
+  assert.match(html, /\.stmt-body\s*\{\s*max-height:\s*min\(50vh,[^}]*100cqh/);
+});
