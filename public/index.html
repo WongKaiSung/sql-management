@@ -1791,6 +1791,7 @@ table.result-table th { position: relative; overflow: visible; }
   <div class="app-menu-wrap">
     <button class="btn btn-secondary btn-sm" id="appToolsBtn" type="button" aria-haspopup="menu" aria-controls="appToolsMenu" aria-expanded="false" onclick="toggleAppMenu('appToolsMenu', this)">Tools</button>
     <div class="app-menu" id="appToolsMenu" role="menu" hidden>
+      <button type="button" role="menuitem" onclick="PgAdmin.open()">PostgreSQL Admin</button>
       <button type="button" role="menuitem" onclick="openDecompressTool()">Decompress</button>
       <button type="button" role="menuitem" onclick="openCompareTool()">Text compare</button>
       <button type="button" role="menuitem" id="compareResultsBtn" onclick="openCompare()">Compare results</button>
@@ -2198,6 +2199,8 @@ table.result-table th { position: relative; overflow: visible; }
 <script src="/vendor/codemirror/addon/comment/comment.min.js"></script>
 <script src="/vendor/sql-formatter/dist/sql-formatter.min.js"></script>
 <script src="/ux-helpers.js"></script>
+<script src="/pg-admin-ui.js"></script>
+<script src="/pg-tx-ui.js"></script>
 <script>
 // ── State ──────────────────────────────────────────────────────────────────────
 const state = {
@@ -2729,7 +2732,7 @@ function bindOrAddDbTab(side, db) {
   // the current query stays put on its DB.
   const at = getActiveTab(side);
   const editor = editorFor(side);
-  if (at && (!at.db || !(at.content || '').trim())) {
+  if (at && !PgTx.isOpen(side, at.id) && (!at.db || !(at.content || '').trim())) {
     at.db = db;
     if (!at.name || /^(Query \d+|.+ — Query \d+)$/.test(at.name)) {
       at.name = `${db} — Query ${d.tabs.indexOf(at) + 1}`;
@@ -2922,12 +2925,14 @@ function renderTabs(side) {
       : '';
     return `<div class="tab-item${isActive ? ' active' : ''}" data-tab-id="${t.id}" onclick="onTabClick('${side}',${t.id})" ondblclick="onTabDblClick(event,'${side}',${t.id})" oncontextmenu="showTabContextMenu(event,'${side}',${t.id})" title="${esc(t.name)} — dbl-click rename · right-click menu">` +
       `<span class="tab-name">${esc(t.name)}</span>` +
+      PgTx.tabBadge(side, t.id) +
       statsBadge +
       (isDirty ? `<span class="tab-dirty" title="Unsaved changes"></span>` : '') +
       (canClose ? `<span class="tab-close" onclick="event.stopPropagation();closeTab('${side}',${t.id})">×</span>` : '') +
       `</div>`;
   }).join('') + `<button class="tab-add" aria-label="New query tab" onclick="addTab('${side}')" title="New query tab">+</button>`;
   enhancePaneAccessibility(side);
+  PgTx.renderBar(side);
 }
 
 function onTabClick(side, id) {
@@ -2982,6 +2987,7 @@ function closeTab(side, id) {
   const hadTabFocus = !!document.activeElement?.closest(`#${CSS.escape(side + 'TabBar')} [role="tab"], #${CSS.escape(side + 'TabBar')} .tab-item`);
   const idx = d.tabs.findIndex(t => t.id === id);
   if (idx === -1 || d.tabs.length <= 1) return;
+  if (PgTx.isOpen(side, id)) { PgTx.confirmCloseTab(side, id).then(ok => { if (ok) closeTab(side, id); }); return; }
   if (d.activeId === id) { saveEditorToTab(side); _saveTabResult(side, id); }
   const closed = { side, engine: srvType(side), tab: _cloneRecovery(d.tabs[idx]), result: _cloneRecovery(tabResults[_tabResKey(side, id)]), index: idx, closedAt: Date.now() };
   _saveRecentlyClosed(SQLConnectUX.pushRecovery(_loadRecentlyClosed(), closed, 10));
@@ -4283,10 +4289,12 @@ This can permanently modify or destroy data. Run anyway?`)) return { side, ok: f
   setExportBtnsVisible(side, false);
   runState[side].inFlight = true;
   const t = Date.now();
+  const runTabId = getActiveTab(side)?.id;
   let outcome;
   try {
-    const data = await api(srvApi(side) + '/query', 'POST', { query, database: state[side].db });
+    const data = await api(srvApi(side) + '/query', 'POST', { query, database: state[side].db, ...PgTx.requestExtras(side, runTabId) });
     state[side].result = data;
+    PgTx.applyResult(side, runTabId, data.tx);
     const results = data.results || [];
     const lastSel = [...results].reverse().find(r => r.columns?.length) || results[results.length - 1];
     const totalRows = lastSel ? lastSel.rows.length : 0;
@@ -4312,6 +4320,7 @@ This can permanently modify or destroy data. Run anyway?`)) return { side, ok: f
     }
     outcome = { side, ok: !data.error, data };
   } catch (e) {
+    PgTx.applyError(side, runTabId, e);
     state[side].result = null;
     setExportBtnsVisible(side, false);
     document.getElementById(side + 'RowCount').textContent = 'Error';
@@ -5280,6 +5289,7 @@ function showTableActions(event, trigger) {
   const { side, schema, name, kind } = trigger.dataset; let params = []; try { params = JSON.parse(trigger.dataset.params || '[]'); } catch {}
   const insert = kind === 'view' ? () => insertViewQuery(side, schema, name) : kind === 'table' ? () => insertTableQuery(side, schema, name) : () => insertProcQuery(side, schema, name, params, kind);
   const items = [{ label: 'Open query', act: insert }, { label: 'Copy qualified name', act: () => _copy(`${schema}.${name}`) }];
+  if (window.PgAdmin) items.push(...PgAdmin.objectMenuItems(side, kind, schema, name, params));
   openContextMenu(menu, event, items);
 }
 

@@ -861,3 +861,41 @@ test('Tab in the editor stays in the editor and cannot collapse the results pane
   assert.match(html, /\.cm-editor-wrap \{\s*flex-shrink: 1;/);
   assert.match(html, /\.editor-area > \.results-area \{ min-height: 80px; \}/);
 });
+
+test('index.html loads the PostgreSQL transaction module after the admin module', () => {
+  const html = readHtml();
+
+  assert.ok(html.indexOf('/pg-tx-ui.js') > html.indexOf('/pg-admin-ui.js'));
+  assert.ok(html.indexOf('/pg-admin-ui.js') > 0);
+});
+
+test('query runs send the tab transaction key and report the result back', () => {
+  const html = readHtml();
+
+  assert.match(html, /PgTx\.requestExtras\(side, runTabId\)/);
+  assert.match(html, /PgTx\.applyResult\(side, runTabId, data\.tx\)/);
+  assert.match(html, /PgTx\.applyError\(side, runTabId, e\)/);
+});
+
+test('tabs show the TX badge and the panel renders the transaction bar', () => {
+  const html = readHtml();
+
+  assert.match(html, /PgTx\.tabBadge\(side, t\.id\)/);
+  assert.match(html, /PgTx\.renderBar\(side\)/);
+});
+
+test('closing a tab with an open transaction asks first; DB rebind skips it', () => {
+  const html = readHtml();
+  const closeTab = html.slice(html.indexOf('function closeTab(side, id)'), html.indexOf('function findCompatibleReopenSide'));
+
+  assert.match(closeTab, /PgTx\.isOpen\(side, id\)/);
+  assert.match(html, /!PgTx\.isOpen\(side, at\.id\)/);
+});
+
+test('pg-tx-ui.js releases the page on pagehide with a keepalive request', () => {
+  const js = fs.readFileSync(path.join(root, 'public', 'pg-tx-ui.js'), 'utf8');
+
+  assert.match(js, /pagehide/);
+  assert.match(js, /keepalive:\s*true/);
+  assert.match(js, /\/api\/tx\/release/);
+});

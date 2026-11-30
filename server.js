@@ -1,12 +1,14 @@
 const express = require('express');
 const sql = require('mssql');
-const { Pool } = require('pg');
+const { Pool, Client } = require('pg');
 const path = require('path');
 const fs = require('fs');
 const os = require('os');
 const crypto = require('crypto');
 const dns = require('dns').promises;
 const pkg = require('./package.json');
+const { registerPgAdmin, pgNeedsAutocommit } = require('./pg-admin');
+const { createPgTx, TxConflict } = require('./pg-tx');
 
 const WORKSTATION = os.hostname();
 
@@ -142,6 +144,9 @@ app.use('/api', attachSession);
 const QUERY_TIMEOUT_MS = parseInt(process.env.QUERY_TIMEOUT_MS) || 60000;
 const AUDIT_LOG_DIR = path.join(__dirname, 'logs');
 const AUDIT_QUERY_MAX = parseInt(process.env.AUDIT_QUERY_MAX) || 4000;
+// A PostgreSQL transaction a Run leaves open is kept for its editor tab; one
+// nobody touches for this long is rolled back so it cannot hold locks forever.
+const TX_IDLE_TIMEOUT_MS = parseInt(process.env.TX_IDLE_TIMEOUT_MS) || 15 * 60 * 1000;
 
 try { fs.mkdirSync(AUDIT_LOG_DIR, { recursive: true }); } catch {}
 
@@ -537,11 +542,7 @@ function attachSession(req, res, next) {
 async function closeConn(conn) {
   for (const pool of conn.mssqlPools.values()) await pool.close().catch(() => {});
   conn.mssqlPools.clear();
-  if (conn.pgPool) {
-    await conn.pgPool.end().catch(() => {});
-    conn.pgPool = null;
-    conn.pgPoolDb = null;
-  }
+  await connResetPgPool(conn, 'session closed');
 }
 
 async function closeSession(session) {
@@ -619,6 +620,19 @@ async function connPgPool(conn, database) {
 async function connPgQuery(conn, database, queryText) {
   const pool = await connPgPool(conn, database);
   return pool.query(queryText);
+}
+
+// Held transactions (see pg-tx.js) live outside the pool, so they must be
+// released explicitly whenever the pool is torn down.
+const pgTx = createPgTx({ Client, connPgPool, pgNeedsAutocommit, auditLog, idleTimeoutMs: TX_IDLE_TIMEOUT_MS, maxPerConn: 5 });
+
+async function connResetPgPool(conn, reason) {
+  await pgTx.dropAll(conn, reason);
+  if (conn.pgPool) {
+    await conn.pgPool.end().catch(() => {});
+    conn.pgPool = null;
+    conn.pgPoolDb = null;
+  }
 }
 
 // ── Primary-key lookup (used by the "edit cell → UPDATE" feature) ──────────────
@@ -734,7 +748,7 @@ app.post('/api/pg/connect', async (req, res) => {
   if (!host || !user) return res.status(400).json({ error: 'host and user required' });
   req.conns.pg.pgConfig = pgConfigFor(host, port, user, password || req.conns.pg.pgConfig?.password);
   req.conns.pg.readOnly = !!readOnly;
-  if (req.conns.pg.pgPool) { await req.conns.pg.pgPool.end().catch(() => {}); req.conns.pg.pgPool = null; req.conns.pg.pgPoolDb = null; }
+  await connResetPgPool(req.conns.pg, 'reconnect');
   try {
     // Force a real connection so the pool is actually live (and credential/host
     // errors surface here) before the client starts loading databases. new Pool()
@@ -829,7 +843,7 @@ app.post('/api/pg/connect-default', async (req, res) => {
   if (!DEFAULTS.pg.host || !DEFAULTS.pg.user) return res.status(400).json({ error: 'No default PostgreSQL configured in .env' });
   req.conns.pg.pgConfig = pgConfigFor(DEFAULTS.pg.host, DEFAULTS.pg.port, DEFAULTS.pg.user, DEFAULTS.pg.password);
   req.conns.pg.readOnly = false;
-  if (req.conns.pg.pgPool) { await req.conns.pg.pgPool.end().catch(() => {}); req.conns.pg.pgPool = null; req.conns.pg.pgPoolDb = null; }
+  await connResetPgPool(req.conns.pg, 'reconnect');
   try {
     await connPgQuery(req.conns.pg, 'postgres', 'SELECT 1');
     res.json({ ok: true, host: DEFAULTS.pg.host, port: DEFAULTS.pg.port, user: DEFAULTS.pg.user, readOnly: false });
@@ -838,7 +852,7 @@ app.post('/api/pg/connect-default', async (req, res) => {
 
 app.post('/api/pg/disconnect', async (req, res) => {
   try {
-    if (req.conns.pg.pgPool) { await req.conns.pg.pgPool.end().catch(() => {}); req.conns.pg.pgPool = null; req.conns.pg.pgPoolDb = null; }
+    await connResetPgPool(req.conns.pg, 'disconnect');
     res.json({ ok: true });
   } catch (e) {
     res.status(500).json({ error: e.message });
@@ -1210,15 +1224,23 @@ app.get('/api/pg/pk', async (req, res) => {
 });
 
 
-app.post('/api/pg/query', async (req, res) => {
-  const { query, database } = req.body;
+// ── PostgreSQL query + held-transaction handlers (shared by pg / pg2 / conn) ──
+// txKey is "<pageId>:<side>:<tabId>"; the client generates pageId per page load.
+const TX_KEY_RE = /^[\w-]{1,64}:[\w-]{1,64}:[\w-]{1,64}$/;
+const TX_PAGE_RE = /^[\w-]{1,64}$/;
+
+async function handlePgQuery(req, res, conn) {
+  const { query, database, txKey, expectTx } = req.body;
   const ip = clientIp(req);
-  const auditBase = { side: 'pg', host: req.conns.pg.pgConfig.host, user: req.conns.pg.pgConfig.user, readOnly: req.conns.pg.readOnly, db: database, query, clientIp: ip };
+  const auditBase = { side: conn.id, host: conn.pgConfig?.host || null, user: conn.pgConfig?.user || null, readOnly: conn.readOnly, db: database, query, clientIp: ip };
   if (!database) {
     auditLog({ ...auditBase, status: 'error', error: 'database required', durationMs: 0, statementCount: 0 });
     return res.status(400).json({ error: 'database required' });
   }
-  if (req.conns.pg.readOnly) {
+  if (txKey != null && !TX_KEY_RE.test(String(txKey))) {
+    return res.status(400).json({ error: 'invalid txKey' });
+  }
+  if (conn.readOnly) {
     const v = violatesReadOnly(query);
     if (v) {
       auditLog({ ...auditBase, status: 'blocked', error: `Read-only blocked ${v}`, durationMs: 0, statementCount: 0 });
@@ -1228,73 +1250,80 @@ app.post('/api/pg/query', async (req, res) => {
 
   const statements = splitStatements(query);
   if (statements.length === 0) {
-    return res.json({ results: [], error: null });
+    return res.json({ results: [], error: null, tx: pgTx.peek(conn, txKey) });
   }
 
   const t0 = Date.now();
-  const results = [];
-  let client;
-  let txOpen = false;
+  let outcome;
   try {
-    const pool = await connPgPool(req.conns.pg, database);
-    client = await pool.connect();
-    req.conns.pg.pgCurrentPid = client.processID;
-    await client.query(req.conns.pg.readOnly ? 'BEGIN READ ONLY' : 'BEGIN');
-    txOpen = true;
-    for (const stmt of statements) {
-      const sT = Date.now();
-      const r = await client.query(stmt);
-      const columns = r.fields ? r.fields.map(f => f.name) : [];
-      results.push({
-        statement: stmt,
-        columns,
-        rows: r.rows || [],
-        rowsAffected: r.rowCount ?? 0,
-        durationMs: Date.now() - sT,
-      });
-    }
-    await client.query('COMMIT');
-    txOpen = false;
-    res.json({ results, error: null });
-    auditLog({
-      ...auditBase,
-      status: 'ok',
-      statementCount: statements.length,
-      statementResults: results.map(r => ({ rows: r.rows.length, durationMs: r.durationMs })),
-      rows: results.reduce((n, r) => n + r.rows.length, 0),
-      durationMs: Date.now() - t0,
-    });
+    outcome = await pgTx.runBatch(conn, { database, statements, txKey: txKey || null, expectTx: !!expectTx });
   } catch (e) {
-    const cancelled = /canceling statement due to user request/i.test(e.message);
-    if (txOpen && client) {
-      try { await client.query('ROLLBACK'); } catch {}
+    if (e instanceof TxConflict) {
+      auditLog({ ...auditBase, status: 'blocked', error: e.message, durationMs: 0, statementCount: 0 });
+      return res.status(409).json({ error: e.message, tx: pgTx.peek(conn, txKey) });
     }
-    const errPayload = {
-      statementIndex: results.length,
-      message: cancelled ? 'Query cancelled' : e.message,
-      code: e.code || null,
-      position: e.position ? parseInt(e.position) : null,
-      hint: e.hint || null,
-    };
-    if (cancelled) {
-      res.status(499).json({ results, error: errPayload });
-    } else {
-      res.status(200).json({ results, error: errPayload });
-    }
-    auditLog({
-      ...auditBase,
-      status: cancelled ? 'cancelled' : 'error',
-      error: e.message,
-      code: e.code || null,
-      statementCount: statements.length,
-      failedAt: results.length,
-      durationMs: Date.now() - t0,
-    });
-  } finally {
-    req.conns.pg.pgCurrentPid = null;
-    if (client) client.release();
+    return res.status(500).json({ error: e.message });
   }
+  const { results, error: e, tx } = outcome;
+  const summary = {
+    statementCount: statements.length,
+    statementResults: results.map(r => ({ rows: r.rows.length, durationMs: r.durationMs })),
+    rows: results.reduce((n, r) => n + r.rows.length, 0),
+    durationMs: Date.now() - t0,
+  };
+  if (!e) {
+    res.json({ results, error: null, tx });
+    auditLog({ ...auditBase, status: 'ok', ...summary });
+    return;
+  }
+  const cancelled = /canceling statement due to user request/i.test(e.message);
+  const errPayload = {
+    statementIndex: results.length,
+    message: cancelled ? 'Query cancelled' : e.message,
+    code: e.code || null,
+    position: e.position ? parseInt(e.position) : null,
+    hint: e.hint || null,
+  };
+  res.status(cancelled ? 499 : 200).json({ results, error: errPayload, tx });
+  auditLog({
+    ...auditBase,
+    status: cancelled ? 'cancelled' : 'error',
+    error: e.message,
+    code: e.code || null,
+    statementCount: statements.length,
+    failedAt: results.length,
+    durationMs: Date.now() - t0,
+  });
+}
+
+async function handlePgTx(req, res, conn) {
+  const { txKey, action } = req.body || {};
+  if (!TX_KEY_RE.test(String(txKey || ''))) return res.status(400).json({ error: 'invalid txKey' });
+  if (action !== 'commit' && action !== 'rollback') return res.status(400).json({ error: "action must be 'commit' or 'rollback'" });
+  const r = await pgTx.end(conn, txKey, action, 'user', { clientIp: clientIp(req) });
+  if (r.ok) return res.json({ ok: true });
+  res.status(r.status).json({ ok: false, error: r.error, code: r.code || null });
+}
+
+function sessionPgConns(req) {
+  return [...Object.values(req.session.slots), ...req.session.conns.values()].filter(c => c.type === 'pg');
+}
+
+app.get('/api/tx', (req, res) => {
+  const pageId = String(req.query.pageId || '');
+  if (!TX_PAGE_RE.test(pageId)) return res.status(400).json({ error: 'pageId required' });
+  res.json({ transactions: pgTx.list(sessionPgConns(req), pageId) });
 });
+
+app.post('/api/tx/release', async (req, res) => {
+  const pageId = String(req.body?.pageId || '');
+  if (!TX_PAGE_RE.test(pageId)) return res.status(400).json({ error: 'pageId required' });
+  const rolledBack = await pgTx.dropPage(sessionPgConns(req), pageId, 'page-closed');
+  res.json({ ok: true, rolledBack });
+});
+
+app.post('/api/pg/query', (req, res) => handlePgQuery(req, res, req.conns.pg));
+app.post('/api/pg/tx', (req, res) => handlePgTx(req, res, req.conns.pg));
 
 app.post('/api/pg/cancel', async (req, res) => {
   if (!req.conns.pg.pgCurrentPid) return res.json({ ok: false, reason: 'no active query' });
@@ -1577,13 +1606,13 @@ app.post('/api/pg2/connect', async (req, res) => {
   if (!host || !user) return res.status(400).json({ error: 'host and user required' });
   req.conns.pg2.pgConfig = pgConfigFor(host, port, user, password || req.conns.pg2.pgConfig?.password);
   req.conns.pg2.readOnly = !!readOnly;
-  if (req.conns.pg2.pgPool) { await req.conns.pg2.pgPool.end().catch(() => {}); req.conns.pg2.pgPool = null; req.conns.pg2.pgPoolDb = null; }
+  await connResetPgPool(req.conns.pg2, 'reconnect');
   try { await connPgQuery(req.conns.pg2, 'postgres', 'SELECT 1'); res.json({ ok: true, host: req.conns.pg2.pgConfig.host, port: req.conns.pg2.pgConfig.port, user: req.conns.pg2.pgConfig.user, readOnly: req.conns.pg2.readOnly }); }
   catch (e) { res.status(500).json({ error: e.message }); }
 });
 
 app.post('/api/pg2/disconnect', async (req, res) => {
-  try { if (req.conns.pg2.pgPool) { await req.conns.pg2.pgPool.end().catch(() => {}); req.conns.pg2.pgPool = null; req.conns.pg2.pgPoolDb = null; } res.json({ ok: true }); }
+  try { await connResetPgPool(req.conns.pg2, 'disconnect'); res.json({ ok: true }); }
   catch (e) { res.status(500).json({ error: e.message }); }
 });
 
@@ -1622,35 +1651,8 @@ app.get('/api/pg2/pk', async (req, res) => {
   catch (e) { res.status(500).json({ error: e.message }); }
 });
 
-app.post('/api/pg2/query', async (req, res) => {
-  const { query, database } = req.body;
-  const ip = clientIp(req);
-  const auditBase = { side: 'pg2', host: req.conns.pg2.pgConfig?.host || null, user: req.conns.pg2.pgConfig?.user || null, readOnly: req.conns.pg2.readOnly, db: database, query, clientIp: ip };
-  if (!database) { auditLog({ ...auditBase, status: 'error', error: 'database required', durationMs: 0, statementCount: 0 }); return res.status(400).json({ error: 'database required' }); }
-  if (req.conns.pg2.readOnly) { const v = violatesReadOnly(query); if (v) { auditLog({ ...auditBase, status: 'blocked', error: `Read-only blocked ${v}`, durationMs: 0, statementCount: 0 }); return res.status(403).json({ error: `Read-only profile blocked ${v} statement.` }); } }
-  const statements = splitStatements(query);
-  if (statements.length === 0) return res.json({ results: [], error: null });
-  const t0 = Date.now(); const results = []; let client; let txOpen = false;
-  try {
-    const pool = await connPgPool(req.conns.pg2, database);
-    client = await pool.connect(); req.conns.pg2.pgCurrentPid = client.processID;
-    await client.query(req.conns.pg2.readOnly ? 'BEGIN READ ONLY' : 'BEGIN'); txOpen = true;
-    for (const stmt of statements) {
-      const sT = Date.now(); const r = await client.query(stmt);
-      const columns = r.fields ? r.fields.map(f => f.name) : [];
-      results.push({ statement: stmt, columns, rows: r.rows || [], rowsAffected: r.rowCount ?? 0, durationMs: Date.now() - sT });
-    }
-    await client.query('COMMIT'); txOpen = false;
-    res.json({ results, error: null });
-    auditLog({ ...auditBase, status: 'ok', statementCount: statements.length, statementResults: results.map(r => ({ rows: r.rows.length, durationMs: r.durationMs })), rows: results.reduce((n, r) => n + r.rows.length, 0), durationMs: Date.now() - t0 });
-  } catch (e) {
-    const cancelled = /canceling statement due to user request/i.test(e.message);
-    if (txOpen && client) { try { await client.query('ROLLBACK'); } catch {} }
-    const errPayload = { statementIndex: results.length, message: cancelled ? 'Query cancelled' : e.message, code: e.code || null, position: e.position ? parseInt(e.position) : null, hint: e.hint || null };
-    cancelled ? res.status(499).json({ results, error: errPayload }) : res.status(200).json({ results, error: errPayload });
-    auditLog({ ...auditBase, status: cancelled ? 'cancelled' : 'error', error: e.message, code: e.code || null, statementCount: statements.length, failedAt: results.length, durationMs: Date.now() - t0 });
-  } finally { req.conns.pg2.pgCurrentPid = null; if (client) client.release(); }
-});
+app.post('/api/pg2/query', (req, res) => handlePgQuery(req, res, req.conns.pg2));
+app.post('/api/pg2/tx', (req, res) => handlePgTx(req, res, req.conns.pg2));
 
 app.post('/api/pg2/cancel', async (req, res) => {
   if (!req.conns.pg2.pgCurrentPid) return res.json({ ok: false, reason: 'no active query' });
@@ -1689,7 +1691,7 @@ app.post('/api/pg2/connect-default', async (req, res) => {
   if (!DEFAULTS.pg.host || !DEFAULTS.pg.user) return res.status(400).json({ error: 'No default PostgreSQL configured in .env' });
   req.conns.pg2.pgConfig = pgConfigFor(DEFAULTS.pg.host, DEFAULTS.pg.port, DEFAULTS.pg.user, DEFAULTS.pg.password);
   req.conns.pg2.readOnly = false;
-  if (req.conns.pg2.pgPool) { await req.conns.pg2.pgPool.end().catch(() => {}); req.conns.pg2.pgPool = null; req.conns.pg2.pgPoolDb = null; }
+  await connResetPgPool(req.conns.pg2, 'reconnect');
   try { await connPgQuery(req.conns.pg2, 'postgres', 'SELECT 1'); res.json({ ok: true, host: DEFAULTS.pg.host, port: DEFAULTS.pg.port, user: DEFAULTS.pg.user, readOnly: false }); }
   catch (e) { res.status(500).json({ error: e.message }); }
 });
@@ -1754,7 +1756,7 @@ app.post('/api/conn/:id/connect', async (req, res) => {
         password: password || conn.pgConfig?.password || '',
         max: 5, idleTimeoutMillis: 30000, statement_timeout: QUERY_TIMEOUT_MS,
       };
-      if (conn.pgPool) { await conn.pgPool.end().catch(() => {}); conn.pgPool = null; conn.pgPoolDb = null; }
+      await connResetPgPool(conn, 'reconnect');
       await connPgQuery(conn, 'postgres', 'SELECT 1');
       res.json({ ok: true, id, type: 'pg', host: conn.pgConfig.host, port: conn.pgConfig.port, user, readOnly: conn.readOnly });
     }
@@ -1768,7 +1770,7 @@ app.post('/api/conn/:id/disconnect', async (req, res) => {
   if (!conn) return res.json({ ok: true });
   try {
     await connResetMssqlPools(conn);
-    if (conn.pgPool) { await conn.pgPool.end().catch(() => {}); conn.pgPool = null; conn.pgPoolDb = null; }
+    await connResetPgPool(conn, 'disconnect');
     req.session.conns.delete(req.params.id);
     res.json({ ok: true });
   } catch (e) { res.status(500).json({ error: e.message }); }
@@ -1866,6 +1868,7 @@ app.get('/api/conn/:id/columns', async (req, res) => {
 
 app.post('/api/conn/:id/query', async (req, res) => {
   const conn = getConnOr404(req, res); if (!conn) return;
+  if (conn.type === 'pg') return handlePgQuery(req, res, conn);
   const { query, database } = req.body;
   const ip = clientIp(req);
   const auditBase = { side: conn.id, host: conn.mssqlConfig?.server || conn.pgConfig?.host, user: conn.mssqlConfig?.user || conn.pgConfig?.user, readOnly: conn.readOnly, db: database, query, clientIp: ip };
@@ -1905,33 +1908,13 @@ app.post('/api/conn/:id/query', async (req, res) => {
     } finally {
       if (conn.mssqlCurrentRequest === request) conn.mssqlCurrentRequest = null;
     }
-  } else {
-    let client, txOpen = false;
-    try {
-      const pool = await connPgPool(conn, database);
-      client = await pool.connect();
-      conn.pgCurrentPid = client.processID;
-      await client.query(conn.readOnly ? 'BEGIN READ ONLY' : 'BEGIN'); txOpen = true;
-      for (const stmt of statements) {
-        const sT = Date.now();
-        const r = await client.query(stmt);
-        const columns = r.fields ? r.fields.map(f => f.name) : [];
-        results.push({ statement: stmt, columns, rows: r.rows || [], rowsAffected: r.rowCount ?? 0, durationMs: Date.now() - sT });
-      }
-      await client.query('COMMIT'); txOpen = false;
-      res.json({ results, error: null });
-      auditLog({ ...auditBase, status: 'ok', statementCount: statements.length, rows: results.reduce((n, r) => n + r.rows.length, 0), durationMs: Date.now() - t0 });
-    } catch (e) {
-      const cancelled = /canceling statement due to user request/i.test(e.message);
-      if (txOpen && client) { try { await client.query('ROLLBACK'); } catch {} }
-      const errPayload = { statementIndex: results.length, message: cancelled ? 'Query cancelled' : e.message, code: e.code || null, position: e.position ? parseInt(e.position) : null, hint: e.hint || null };
-      res.status(cancelled ? 499 : 200).json({ results, error: errPayload });
-      auditLog({ ...auditBase, status: cancelled ? 'cancelled' : 'error', error: e.message, statementCount: statements.length, failedAt: results.length, durationMs: Date.now() - t0 });
-    } finally {
-      conn.pgCurrentPid = null;
-      if (client) client.release();
-    }
   }
+});
+
+app.post('/api/conn/:id/tx', (req, res) => {
+  const conn = getConnOr404(req, res); if (!conn) return;
+  if (conn.type !== 'pg') return res.status(400).json({ error: 'Transactions are only held for PostgreSQL connections.' });
+  return handlePgTx(req, res, conn);
 });
 
 app.get('/api/conn/:id/pk', async (req, res) => {
@@ -1991,6 +1974,9 @@ app.get('/api/conn/:id/ping', async (req, res) => {
     res.json({ ok: true, latencyMs: Date.now() - t0 });
   } catch (e) { res.status(503).json({ ok: false, error: e.message, latencyMs: Date.now() - t0 }); }
 });
+
+// ── PostgreSQL admin (/api/pg/admin, /api/pg2/admin, /api/conn/:id/admin) ────
+registerPgAdmin(app, { connPgPool, auditLog, clientIp, getConnOr404 });
 
 // ── Start ─────────────────────────────────────────────────────────────────────
 const PORT = process.env.PORT || 3000;
