@@ -922,3 +922,63 @@ test('result table header stays frozen: no later rule turns th back to position:
   assert.match(html, /table\.result-table th\s*\{\s*position:\s*sticky;\s*top:\s*0/);
   assert.match(html, /\.stmt-body\s*\{\s*max-height:\s*min\(50vh,[^}]*100cqh/);
 });
+
+test('SQL autocomplete keeps one engine-aware keyword/function list with the common terms', () => {
+  const html = readHtml().replace(/\r\n/g, '\n');
+  const vm = require('node:vm');
+
+  assert.equal(count(html, /const SQL_KEYWORDS\s*=/g), 1);
+  assert.equal(count(html, /const SQL_FUNCTIONS\s*=/g), 1);
+  assert.match(html, /\.ac-fn\s*\{/);
+  assert.match(html, /item\.type === 'fn' \? 'FN'/);
+
+  const startAt = html.indexOf('const SQL_KEYWORDS');
+  const endAt = html.indexOf('function sqlTermMatches');
+  const fnEnd = html.indexOf('\n}\n', endAt) + 3;
+  assert.ok(startAt > 0 && endAt > startAt);
+  const ctx = vm.createContext({});
+  vm.runInContext(html.slice(startAt, fnEnd).replace(/^const /gm, 'var ') + '\nthis.sqlTermsFor = sqlTermsFor; this.sqlTermMatches = sqlTermMatches;', ctx);
+  const labels = (engine) => new Set(ctx.sqlTermsFor(engine).map(t => t.label.toLowerCase()));
+  const ms = labels('ms'), pg = labels('pg');
+
+  for (const k of ['select', 'group by', 'left outer join', 'union all', 'case', 'row_number', 'string_agg']) {
+    assert.ok(ms.has(k) && pg.has(k), `${k} offered to both engines`);
+  }
+  for (const k of ['dateadd', 'datediff', 'eomonth', 'charindex', 'isnull', 'iif', 'string_split', 'openjson', 'json_value', 'try_cast', 'newid', 'cross apply', 'go', 'top']) {
+    assert.ok(ms.has(k), `${k} offered to SQL Server`);
+    assert.ok(!pg.has(k), `${k} not offered to PostgreSQL`);
+  }
+  for (const k of ['ilike', 'unnest', 'generate_series', 'date_trunc', 'returning', 'on conflict', 'lateral', 'jsonb_build_object', 'to_char', 'gen_random_uuid', 'savepoint', 'limit']) {
+    assert.ok(pg.has(k), `${k} offered to PostgreSQL`);
+    assert.ok(!ms.has(k), `${k} not offered to SQL Server`);
+  }
+  assert.ok(!ms.has('group_concat') && !pg.has('group_concat'), 'MySQL-only GROUP_CONCAT is gone');
+
+  const dup = ctx.sqlTermsFor('pg').map(t => t.label.toLowerCase());
+  assert.equal(new Set(dup).size, dup.length, 'no duplicate terms');
+  assert.equal(ctx.sqlTermMatches('ms', 'select', 8)[0].label, 'SELECT', 'exact match ranks first');
+  assert.equal(ctx.sqlTermMatches('ms', 'd', 8).length, 8, 'results are capped');
+  assert.ok(ctx.sqlTermMatches('ms', 'dateadd', 8)[0].fn, 'functions are flagged for the FN badge');
+});
+
+test('table and database action menus expose the generated-SQL actions for every pane', () => {
+  const html = readHtml();
+  const pgAdmin = fs.readFileSync(path.join(root, 'public', 'pg-admin-ui.js'), 'utf8');
+
+  for (const label of ['Count rows', 'Script columns', 'Script DROP TABLE', 'Script TRUNCATE TABLE', 'Copy database name', 'Refresh databases', 'List tables']) {
+    assert.ok(html.includes(`label: '${label}'`), `${label} menu entry`);
+  }
+  assert.match(html, /label: `Copy \$\{kind\} name`/, 'unqualified table/view name copy');
+  for (const fn of ['relationMenuItems', 'msTableDangerItems', 'showDatabaseActions', 'refreshDatabases', 'listTablesSql', 'openScriptTab']) {
+    assert.match(html, new RegExp(`function ${fn}\\(`), `${fn} exists`);
+  }
+  // Database menu button beside every picker: static panels and the dynamic pane template.
+  assert.match(html, /id="msDbMenuBtn"[^>]*showDatabaseActions\(event,'ms'\)/);
+  assert.match(html, /id="pgDbMenuBtn"[^>]*showDatabaseActions\(event,'pg'\)/);
+  assert.match(html, /id="\$\{id\}DbMenuBtn"[^>]*showDatabaseActions\(event,'\$\{id\}'\)/);
+  // Destructive scripts are marked danger and sit after a separator; the SQL is scripted, never run.
+  assert.match(html, /label: 'Script DROP TABLE', danger: true/);
+  assert.match(html, /\{ sep: true \}, \.\.\.danger/);
+  assert.match(pgAdmin, /label: 'Script TRUNCATE TABLE', danger: true/);
+  assert.match(html, /\.cell-ctx-menu \[role="menuitem"\]\.danger:hover/);
+});

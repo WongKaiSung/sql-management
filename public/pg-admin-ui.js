@@ -956,8 +956,8 @@
     if (kind === 'table') {
       return [
         { label: 'Script CREATE TABLE', act: () => scriptDdl(side, 'table', schema, name) },
-        { label: 'Script DROP TABLE', act: () => openSqlTab(side, `DROP TABLE ${target};\n`, `DROP ${name}`) },
-        { label: 'Script TRUNCATE', act: () => openSqlTab(side, `TRUNCATE TABLE ${target};\n`, `TRUNCATE ${name}`) },
+        { label: 'Script DROP TABLE', danger: true, act: () => openSqlTab(side, `DROP TABLE ${target};\n`, `DROP ${name}`) },
+        { label: 'Script TRUNCATE TABLE', danger: true, act: () => openSqlTab(side, `TRUNCATE TABLE ${target};\n`, `TRUNCATE ${name}`) },
         { label: 'VACUUM ANALYZE', act: () => runMaintenance(side, state[side].db, 'vacuum_analyze', schema, name) },
         { label: 'ANALYZE', act: () => runMaintenance(side, state[side].db, 'analyze', schema, name) },
         { label: 'REINDEX', act: () => runMaintenance(side, state[side].db, 'reindex', schema, name) },
@@ -967,14 +967,14 @@
     if (kind === 'view') {
       return [
         { label: 'Script CREATE VIEW', act: () => scriptDdl(side, 'view', schema, name) },
-        { label: 'Script DROP VIEW', act: () => openSqlTab(side, `DROP VIEW ${target};\n`, `DROP ${name}`) },
+        { label: 'Script DROP VIEW', danger: true, act: () => openSqlTab(side, `DROP VIEW ${target};\n`, `DROP ${name}`) },
       ];
     }
     const routine = kind === 'PROCEDURE' ? 'PROCEDURE' : 'FUNCTION';
     const argTypes = (params || []).filter(p => p.mode !== 'OUT').map(p => p.type).join(', ');
     return [
       { label: `Script CREATE OR REPLACE ${routine}`, act: () => scriptDdl(side, routine, schema, name) },
-      { label: `Script DROP ${routine}`, act: () => openSqlTab(side, `DROP ${routine} ${target}(${argTypes});\n`, `DROP ${name}`) },
+      { label: `Script DROP ${routine}`, danger: true, act: () => openSqlTab(side, `DROP ${routine} ${target}(${argTypes});\n`, `DROP ${name}`) },
     ];
   }
 

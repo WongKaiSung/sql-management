@@ -964,6 +964,7 @@
   .ac-item:hover, .ac-item.ac-selected { background: var(--surface2); }
   .ac-badge { font-size: 9px; padding: 1px 5px; border-radius: 3px; font-weight: 600; text-transform: uppercase; width: 30px; text-align: center; flex-shrink: 0; }
   .ac-kw { background: var(--yellow-dim); color: var(--yellow); }
+  .ac-fn { background: color-mix(in srgb, var(--purple) 18%, transparent); color: var(--purple); }
   .ac-tbl { background: var(--blue-dim); color: var(--blue); }
   .ac-col { background: var(--green-dim); color: var(--green); }
   .ac-label { font-family: 'Cascadia Code', 'Fira Code', 'Consolas', monospace; overflow: hidden; text-overflow: ellipsis; }
@@ -1761,6 +1762,8 @@ table.result-table th { position: sticky; top: 0; overflow: visible; }
   button:focus-visible, input:focus-visible, select:focus-visible, a:focus-visible, [role="menuitem"]:focus-visible, [role="tab"]:focus-visible, [role="treeitem"]:focus-visible, [role="separator"]:focus-visible, .table-actions:focus-visible { outline: 3px solid var(--blue); outline-offset: 2px; }
   .table-actions { flex:0 0 auto; border:0; background:transparent; color:var(--text-muted); cursor:pointer; padding:2px 6px; }
   .cell-ctx-menu [role="menuitem"] { display:block; width:100%; border:0; background:transparent; color:var(--text); text-align:left; padding:6px 10px; cursor:pointer; }
+  .cell-ctx-menu [role="menuitem"]:hover, .cell-ctx-menu [role="menuitem"]:focus { background: var(--blue-dim); color: var(--blue); }
+  .cell-ctx-menu [role="menuitem"].danger:hover, .cell-ctx-menu [role="menuitem"].danger:focus { background: var(--red-dim); color: var(--red); }
   @media (max-width: 1199px) {
     header { flex-wrap:wrap; gap:7px; } header .subtitle, #appVersion { display:none; } .panels { overflow-x:auto; } .panels[data-mode="both"] .panel { min-width:560px; } .panels[data-mode="ms"] .panel, .panels[data-mode="pg"] .panel { min-width:0; } .panel-header, .results-bar, .editor-toolbar { flex-wrap:wrap; } .modal { max-width:calc(100vw - 24px)!important; max-height:calc(100vh - 24px)!important; }
   }
@@ -2096,6 +2099,7 @@ table.result-table th { position: sticky; top: 0; overflow: visible; }
         <select class="pg-db-select" id="msDbSelect" onchange="onMsDbChange(this.value)">
           <option value="">Loading databases…</option>
         </select>
+        <button type="button" class="btn btn-secondary btn-sm" id="msDbMenuBtn" aria-label="Database actions" aria-haspopup="menu" title="Database actions" onclick="showDatabaseActions(event,'ms')">⋯</button>
         <div class="recent-dbs" id="msRecentDbs"></div>
         <button class="btn btn-secondary btn-sm" aria-label="SQL Server connection settings" onclick="openPanelConnModal('ms')" title="Connection settings"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="2.1"/><path d="M8 1.9v1.7M8 12.4v1.7M1.9 8h1.7M12.4 8h1.7M3.7 3.7l1.2 1.2M11.1 11.1l1.2 1.2M3.7 12.3l1.2-1.2M11.1 4.9l1.2-1.2"/></svg></button>
         <span class="health-dot" id="msHealth" title="Connection health">—</span>
@@ -2189,6 +2193,7 @@ table.result-table th { position: sticky; top: 0; overflow: visible; }
         <select class="pg-db-select" id="pgDbSelect" onchange="onPgDbChange(this.value)">
           <option value="">Loading databases…</option>
         </select>
+        <button type="button" class="btn btn-secondary btn-sm" id="pgDbMenuBtn" aria-label="Database actions" aria-haspopup="menu" title="Database actions" onclick="showDatabaseActions(event,'pg')">⋯</button>
         <div class="recent-dbs" id="pgRecentDbs"></div>
         <button class="btn btn-secondary btn-sm" aria-label="PostgreSQL connection settings" onclick="openPanelConnModal('pg')" title="Connection settings"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="2.1"/><path d="M8 1.9v1.7M8 12.4v1.7M1.9 8h1.7M12.4 8h1.7M3.7 3.7l1.2 1.2M11.1 11.1l1.2 1.2M3.7 12.3l1.2-1.2M11.1 4.9l1.2-1.2"/></svg></button>
         <span class="health-dot" id="pgHealth" title="Connection health">—</span>
@@ -5534,7 +5539,7 @@ function navigateContextMenu(event) {
   if (next) { event.preventDefault(); next.focus(); }
 }
 function openContextMenu(menu, event, items) {
-  menu.setAttribute('role', 'menu'); menu.innerHTML = items.map((item, i) => `<button type="button" role="menuitem" data-i="${i}">${item.label}</button>`).join('');
+  menu.setAttribute('role', 'menu'); menu.innerHTML = items.map((item, i) => item.sep ? '<div class="cell-ctx-sep" role="separator"></div>' : `<button type="button" role="menuitem" data-i="${i}"${item.danger ? ' class="danger"' : ''}>${item.label}</button>`).join('');
   menu.querySelectorAll('[role="menuitem"]').forEach(item => item.onclick = () => { items[Number(item.dataset.i)].act(); closeContextMenu(); });
   const rect = event.currentTarget.getBoundingClientRect(); menu.style.left = `${rect.left}px`; menu.style.top = `${rect.bottom + 4}px`; menu.classList.add('open'); menu.querySelector('[role="menuitem"]')?.focus();
 }
@@ -5549,7 +5554,76 @@ function showTableActions(event, trigger) {
   const { side, schema, name, kind } = trigger.dataset; let params = []; try { params = JSON.parse(trigger.dataset.params || '[]'); } catch {}
   const insert = kind === 'view' ? () => insertViewQuery(side, schema, name) : kind === 'table' ? () => insertTableQuery(side, schema, name) : () => insertProcQuery(side, schema, name, params, kind);
   const items = [{ label: 'Open query', act: insert }, { label: 'Copy qualified name', act: () => _copy(`${schema}.${name}`) }];
+  const isRelation = kind === 'table' || kind === 'view';
+  if (isRelation) items.push(...relationMenuItems(side, kind, schema, name));
   if (window.PgAdmin) items.push(...PgAdmin.objectMenuItems(side, kind, schema, name, params));
+  if (kind === 'table' && srvType(side) === 'ms') items.push(...msTableDangerItems(side, schema, name));
+  // Destructive scripts always go last, after a separator.
+  const safe = items.filter(item => !item.danger), danger = items.filter(item => item.danger);
+  openContextMenu(menu, event, danger.length ? [...safe, { sep: true }, ...danger] : safe);
+}
+
+// Generated SQL opens in a new editor tab for review; it is never executed here.
+function openScriptTab(side, sql, title) {
+  addTab(side);
+  const tab = tabsState[side].tabs.find(t => t.id === tabsState[side].activeId);
+  if (tab && title) tab.name = title;
+  const editor = editorFor(side);
+  if (editor) { editor.setValue(sql); editor.focus(); }
+  saveEditorToTab(side); saveTabs(side); renderTabs(side);
+}
+function _qualifiedIdent(side, schema, name) { return `${_quoteIdent(side, schema)}.${_quoteIdent(side, name)}`; }
+function _sqlStr(v) { return `'${String(v).replace(/'/g, "''")}'`; }
+// The columns endpoint (and colCache) carries name/type only, not nullability or
+// defaults, so "Script columns" scripts an INFORMATION_SCHEMA query for review.
+function scriptColumnsSql(side, schema, name) {
+  const header = `-- Columns of ${_qualifiedIdent(side, schema, name)}\n`;
+  if (srvType(side) === 'ms') {
+    return header + 'SELECT COLUMN_NAME, DATA_TYPE, CHARACTER_MAXIMUM_LENGTH, NUMERIC_PRECISION, NUMERIC_SCALE, IS_NULLABLE, COLUMN_DEFAULT\n'
+      + 'FROM INFORMATION_SCHEMA.COLUMNS\n'
+      + `WHERE TABLE_SCHEMA = ${_sqlStr(schema)} AND TABLE_NAME = ${_sqlStr(name)}\n`
+      + 'ORDER BY ORDINAL_POSITION;\n';
+  }
+  return header + 'SELECT column_name, data_type, character_maximum_length, numeric_precision, numeric_scale, is_nullable, column_default\n'
+    + 'FROM information_schema.columns\n'
+    + `WHERE table_schema = ${_sqlStr(schema)} AND table_name = ${_sqlStr(name)}\n`
+    + 'ORDER BY ordinal_position;\n';
+}
+function relationMenuItems(side, kind, schema, name) {
+  const target = _qualifiedIdent(side, schema, name);
+  return [
+    { label: `Copy ${kind} name`, act: () => _copy(name) },
+    { label: 'Count rows', act: () => openScriptTab(side, `SELECT COUNT(*) AS row_count\nFROM ${target};\n`, `Count ${name}`) },
+    { label: 'Script columns', act: () => openScriptTab(side, scriptColumnsSql(side, schema, name), `Columns ${name}`) },
+  ];
+}
+// SQL Server counterpart of the PostgreSQL Script DROP/TRUNCATE entries (PgAdmin is PG-only).
+function msTableDangerItems(side, schema, name) {
+  const target = _qualifiedIdent(side, schema, name);
+  return [
+    { label: 'Script DROP TABLE', danger: true, act: () => openScriptTab(side, `-- review before running\nDROP TABLE ${target};\n`, `DROP ${name}`) },
+    { label: 'Script TRUNCATE TABLE', danger: true, act: () => openScriptTab(side, `-- review before running\nTRUNCATE TABLE ${target};\n`, `TRUNCATE ${name}`) },
+  ];
+}
+
+// Database actions (⋯ button beside the database picker; static and dynamic panes).
+function listTablesSql(side) {
+  return srvType(side) === 'ms'
+    ? "SELECT TOP 1000 TABLE_SCHEMA, TABLE_NAME\nFROM INFORMATION_SCHEMA.TABLES\nWHERE TABLE_TYPE = 'BASE TABLE'\nORDER BY 1, 2;\n"
+    : "SELECT table_schema, table_name\nFROM information_schema.tables\nWHERE table_type = 'BASE TABLE'\n  AND table_schema NOT IN ('pg_catalog', 'information_schema')\nORDER BY 1, 2\nLIMIT 1000;\n";
+}
+function refreshDatabases(side) {
+  if (dynamicPanels[side]) return loadDatabasesFor(side, { keepCurrent: true });
+  return side === 'ms' ? loadMsDatabases() : loadPgDatabases();
+}
+function showDatabaseActions(event, side) {
+  event.preventDefault(); event.stopPropagation(); const menu = _ensureCellMenu(); _contextInvoker = event.currentTarget;
+  const db = state[side]?.db || document.getElementById(side + 'DbSelect')?.value || '';
+  const items = [
+    { label: 'Copy database name', act: () => db ? _copy(db) : showToast('Pick a database first.', 'info') },
+    { label: 'Refresh databases', act: () => refreshDatabases(side) },
+    { label: 'List tables', act: () => db ? openScriptTab(side, listTablesSql(side), 'Tables') : showToast('Pick a database first.', 'info') },
+  ];
   openContextMenu(menu, event, items);
 }
 
@@ -6613,6 +6687,7 @@ function panelTemplateHTML(id) {
         <select class="pg-db-select" id="${id}ProfileSelect" onchange="connectDynamicProfile('${id}', this.value)" title="Saved connection profile"></select>
         <button class="btn btn-primary btn-sm" id="${id}ConnectBtn" onclick="openDynamicConnModal('${id}')" title="Connect or edit settings">Connect</button>
         <select class="pg-db-select dynamic-db-select" id="${id}DbSelect" onchange="onDbChange('${id}', this.value)" style="display:none" title="Database"></select>
+        <button type="button" class="btn btn-secondary btn-sm" id="${id}DbMenuBtn" aria-label="Database actions" aria-haspopup="menu" title="Database actions" onclick="showDatabaseActions(event,'${id}')" style="display:none">⋯</button>
         <div class="recent-dbs" id="${id}RecentDbs"></div>
       </div>
     </div>
@@ -6750,6 +6825,7 @@ async function changeDynamicEngine(side, engine) {
   panelSrvType[side] = engine; readOnlyState[side] = false; state[side].db = '';
   connCache[side] = {};
   document.getElementById(side + 'DbSelect').style.display = 'none';
+  document.getElementById(side + 'DbMenuBtn').style.display = 'none';
   document.getElementById(side + 'ConnectBtn').textContent = 'Connect';
   const badge = document.getElementById(side + 'PanelBadge');
   if (badge) { badge.textContent = engine === 'ms' ? 'SQL Server' : 'PostgreSQL'; badge.className = 'db-badge ' + (engine === 'ms' ? 'ms-badge' : 'pg-badge'); }
@@ -6807,6 +6883,7 @@ async function connectDynamicProfile(side, name) {
       if (!isPaneIdentityCurrent(side, operation)) return false;
       panel.profileName = ''; panel.title = undefined; state[side].db = ''; connCache[side] = {}; readOnlyState[side] = false;
       document.getElementById(side + 'DbSelect').style.display = 'none';
+      document.getElementById(side + 'DbMenuBtn').style.display = 'none';
       savePanelLayout(); renderConnectionLedger(side);
       return true;
     });
@@ -6865,6 +6942,7 @@ async function connectDynamicPanel(side, form = null) {
     readOnlyState[side] = !!source.readOnly;
     connCache[side] = engine === 'ms' ? { server: source.server, user: source.user } : { host: source.host, port: source.port, user: source.user };
     document.getElementById(side + 'DbSelect').style.display = '';
+    document.getElementById(side + 'DbMenuBtn').style.display = '';
     document.getElementById(side + 'ConnectBtn').textContent = 'Settings';
     setPanelSrvType(side, engine);
     renderDynamicProfilePicker(side); renderConnectionLedger(side);
@@ -7013,8 +7091,9 @@ function renderDynamicDatabaseError(side, error) {
   actions.append(retry, edit, copy); box.append(title, detail, actions); list.replaceChildren(box);
 }
 
-async function loadDatabasesFor(side) {
+async function loadDatabasesFor(side, { keepCurrent = false } = {}) {
   const generation = beginPaneLoad(side);
+  const previous = keepCurrent ? (document.getElementById(side + 'DbSelect')?.value || '') : '';
   try {
     const dbs = await api(srvApi(side) + '/databases');
     if (!isPaneLoadCurrent(side, generation)) return false;
@@ -7022,7 +7101,8 @@ async function loadDatabasesFor(side) {
     const sel = document.getElementById(side + 'DbSelect');
     sel.innerHTML = '<option value="">Select database…</option>' +
       dbs.map(d => `<option value="${esc(d)}">${esc(d)}</option>`).join('');
-    if (dbs[0]) { sel.value = dbs[0]; onDbChange(side, dbs[0], { initial: true }); }
+    if (previous && dbs.includes(previous)) sel.value = previous; // refresh keeps the current database
+    else if (dbs[0]) { sel.value = dbs[0]; onDbChange(side, dbs[0], { initial: true }); }
     return true;
   } catch (e) {
     if (!isPaneLoadCurrent(side, generation)) return false;
@@ -8018,20 +8098,104 @@ function swapPanels() {
 }
 
 // ── SQL Autocomplete ────────────────────────────────────────────────────────────
-const SQL_KEYWORDS = [
-  'SELECT','FROM','WHERE','AND','OR','NOT','IN','NOT IN','LIKE','NOT LIKE',
-  'BETWEEN','IS NULL','IS NOT NULL',
-  'JOIN','INNER JOIN','LEFT JOIN','LEFT OUTER JOIN','RIGHT JOIN','FULL JOIN','CROSS JOIN','ON','USING',
-  'GROUP BY','ORDER BY','HAVING','LIMIT','OFFSET','TOP','FETCH NEXT',
-  'DISTINCT','ALL','AS','UNION','UNION ALL','INTERSECT','EXCEPT',
-  'INSERT INTO','VALUES','UPDATE','SET','DELETE FROM','WITH','EXISTS','NOT EXISTS',
-  'COUNT','SUM','AVG','MIN','MAX','COALESCE','ISNULL','NULLIF','CAST','CONVERT',
-  'CASE','WHEN','THEN','ELSE','END','OVER','PARTITION BY',
-  'ROW_NUMBER','RANK','DENSE_RANK','LEAD','LAG','FIRST_VALUE','LAST_VALUE',
-  'CONCAT','SUBSTRING','SUBSTR','LEN','LENGTH','TRIM','LTRIM','RTRIM','UPPER','LOWER','REPLACE','CHARINDEX',
-  'GETDATE','NOW','CURRENT_TIMESTAMP','DATEPART','DATEDIFF','DATEADD','EXTRACT','DATE_TRUNC',
-  'ASC','DESC','NULL','TRUE','FALSE','STRING_AGG','GROUP_CONCAT',
-];
+// Completion terms, split by engine so a PostgreSQL editor never offers T-SQL-only
+// words (and vice versa). `common` is offered to both. Within a list, order is
+// rank: earlier entries win when several share a typed prefix.
+const SQL_KEYWORDS = {
+  common: [
+    'SELECT','FROM','WHERE','AND','OR','NOT','IN','NOT IN','LIKE','NOT LIKE','ESCAPE',
+    'BETWEEN','NOT BETWEEN','IS NULL','IS NOT NULL','ANY','SOME',
+    'JOIN','INNER JOIN','LEFT JOIN','LEFT OUTER JOIN','RIGHT JOIN','RIGHT OUTER JOIN',
+    'FULL JOIN','FULL OUTER JOIN','CROSS JOIN','ON',
+    'GROUP BY','ORDER BY','HAVING','OFFSET','FETCH NEXT','ROWS ONLY','ROLLUP','CUBE','GROUPING SETS',
+    'DISTINCT','ALL','AS','UNION','UNION ALL','INTERSECT','EXCEPT',
+    'INSERT INTO','VALUES','UPDATE','SET','DELETE FROM','MERGE','WHEN MATCHED','WHEN NOT MATCHED',
+    'WITH','EXISTS','NOT EXISTS','CASE','WHEN','THEN','ELSE','END',
+    'OVER','PARTITION BY','ROWS BETWEEN','UNBOUNDED PRECEDING','UNBOUNDED FOLLOWING','CURRENT ROW','PRECEDING','FOLLOWING',
+    'ASC','DESC','NULL','TRUE','FALSE','DECLARE','COMMIT','ROLLBACK',
+    'CREATE TABLE','CREATE INDEX','CREATE UNIQUE INDEX','CREATE VIEW','ALTER TABLE','ADD CONSTRAINT','DROP COLUMN',
+    'DROP TABLE','DROP INDEX','DROP VIEW','TRUNCATE TABLE','TRUNCATE','CONSTRAINT','PRIMARY KEY','FOREIGN KEY',
+    'REFERENCES','UNIQUE','CHECK','DEFAULT','NOT NULL','CASCADE','GRANT','REVOKE',
+  ],
+  // SQL Server (T-SQL)
+  ms: [
+    'TOP','WITH TIES','GO','EXEC','EXECUTE','SELECT INTO','OUTPUT','INSERTED','DELETED',
+    'BEGIN TRAN','BEGIN TRANSACTION','COMMIT TRAN','ROLLBACK TRAN','BEGIN','IF','WHILE','RETURN','PRINT',
+    'BEGIN TRY','END TRY','BEGIN CATCH','END CATCH','THROW','RAISERROR',
+    'CROSS APPLY','OUTER APPLY','PIVOT','UNPIVOT','WITH (NOLOCK)','OPTION (RECOMPILE)',
+    'FOR JSON PATH','FOR XML PATH','IDENTITY','SET NOCOUNT ON','SET NOCOUNT OFF','USE','ADD',
+    'IF EXISTS','CREATE PROCEDURE','CREATE OR ALTER PROCEDURE','CREATE OR ALTER VIEW','CREATE OR ALTER FUNCTION',
+    'OFFSET ROWS','FETCH NEXT ROWS ONLY','NEXT VALUE FOR',
+  ],
+  // PostgreSQL
+  pg: [
+    'LIMIT','DISTINCT ON','ILIKE','NOT ILIKE','SIMILAR TO','IS DISTINCT FROM','IS NOT DISTINCT FROM','AT TIME ZONE',
+    'USING','NATURAL JOIN','LATERAL','FETCH FIRST','NULLS FIRST','NULLS LAST','FOR UPDATE','SKIP LOCKED',
+    'ON CONFLICT','ON CONFLICT DO NOTHING','DO UPDATE SET','EXCLUDED','RETURNING',
+    'WITH RECURSIVE','RECURSIVE','WINDOW','FILTER','MATERIALIZED','NOT MATERIALIZED','MERGE INTO',
+    'EXPLAIN','EXPLAIN ANALYZE','ANALYZE','VACUUM','COPY','SHOW','INTERVAL',
+    'BEGIN','START TRANSACTION','SAVEPOINT','ROLLBACK TO SAVEPOINT','RELEASE SAVEPOINT',
+    'IF EXISTS','IF NOT EXISTS','RESTRICT','ADD COLUMN','ALTER COLUMN','RENAME TO','CREATE OR REPLACE VIEW',
+    'CREATE MATERIALIZED VIEW','REFRESH MATERIALIZED VIEW','CREATE EXTENSION','CREATE SCHEMA',
+  ],
+};
+const SQL_FUNCTIONS = {
+  common: [
+    'COUNT','SUM','AVG','MIN','MAX','COALESCE','NULLIF','CAST','CURRENT_TIMESTAMP',
+    'ROW_NUMBER','RANK','DENSE_RANK','NTILE','LAG','LEAD','FIRST_VALUE','LAST_VALUE','PERCENT_RANK','CUME_DIST',
+    'STRING_AGG','CONCAT','CONCAT_WS','FORMAT','SUBSTRING','TRIM','LTRIM','RTRIM','UPPER','LOWER','REPLACE',
+    'ABS','ROUND','CEILING','FLOOR','POWER','SQRT',
+  ],
+  // SQL Server (T-SQL)
+  ms: [
+    'GETDATE','GETUTCDATE','SYSDATETIME','SYSUTCDATETIME','SYSDATETIMEOFFSET',
+    'DATEADD','DATEDIFF','DATEPART','DATENAME','DATEFROMPARTS','EOMONTH','ISDATE',
+    'LEN','DATALENGTH','CHARINDEX','PATINDEX','STUFF','REPLICATE','REVERSE','SPACE','QUOTENAME','STR','CHAR','NCHAR','ASCII','TRANSLATE',
+    'ISNULL','IIF','CHOOSE','CONVERT','TRY_CAST','TRY_CONVERT','TRY_PARSE','PARSE',
+    'STRING_SPLIT','OPENJSON','JSON_VALUE','JSON_QUERY','JSON_MODIFY','ISJSON',
+    'NEWID','NEWSEQUENTIALID','SCOPE_IDENTITY','@@ROWCOUNT','@@IDENTITY','@@ERROR','@@TRANCOUNT','@@VERSION','@@SERVERNAME',
+    'OBJECT_ID','OBJECT_NAME','DB_NAME','SCHEMA_NAME','HASHBYTES','CHECKSUM','COUNT_BIG','STDEV','VAR',
+    'SYSTEM_USER','SUSER_SNAME','USER_NAME','HOST_NAME',
+  ],
+  // PostgreSQL (lower-case, as it is conventionally written)
+  pg: [
+    'now','date_trunc','date_part','extract','age','current_date','current_time','localtimestamp','clock_timestamp',
+    'to_char','to_date','to_timestamp','to_number','make_date',
+    'array_agg','unnest','generate_series','array_length','array_to_string','string_to_array',
+    'regexp_replace','regexp_match','regexp_matches','regexp_split_to_table','split_part',
+    'length','char_length','substr','position','strpos','initcap','lpad','rpad','repeat','md5',
+    'gen_random_uuid','random','greatest','least','ceil','trunc','mod',
+    'bool_and','bool_or','mode','percentile_cont','percentile_disc',
+    'jsonb_build_object','jsonb_build_array','jsonb_agg','jsonb_array_elements','jsonb_array_elements_text',
+    'jsonb_each','jsonb_each_text','jsonb_extract_path','jsonb_extract_path_text','jsonb_set','jsonb_object_keys',
+    'jsonb_typeof','jsonb_pretty','jsonb_path_query','to_jsonb','to_json','json_agg','json_build_object','row_to_json',
+    'pg_size_pretty','pg_total_relation_size','pg_relation_size','pg_database_size',
+    'current_schema','current_user','current_database','version',
+  ],
+};
+
+// Merged, de-duplicated terms for one engine ('ms' | 'pg'): [{ label, fn }].
+const _sqlTermCache = {};
+function sqlTermsFor(engine) {
+  const eng = engine === 'ms' ? 'ms' : 'pg';
+  if (_sqlTermCache[eng]) return _sqlTermCache[eng];
+  const seen = new Set(), out = [];
+  const add = (list, fn) => list.forEach(label => {
+    const key = label.toLowerCase();
+    if (!seen.has(key)) { seen.add(key); out.push({ label, fn }); }
+  });
+  add(SQL_KEYWORDS.common, false); add(SQL_KEYWORDS[eng], false);
+  add(SQL_FUNCTIONS.common, true); add(SQL_FUNCTIONS[eng], true);
+  return (_sqlTermCache[eng] = out);
+}
+// Prefix matches for `prefix`, exact match first, then list order (keywords before
+// functions). Capped at `limit` so the dropdown stays short.
+function sqlTermMatches(engine, prefix, limit) {
+  const p = (prefix || '').toLowerCase();
+  const hits = sqlTermsFor(engine).filter(t => t.label.toLowerCase().startsWith(p));
+  const exact = hits.filter(t => t.label.toLowerCase() === p);
+  return [...exact, ...hits.filter(t => !exact.includes(t))].slice(0, limit);
+}
 
 const AC = {
   el: null, items: [], idx: -1, editor: null, word: '',
@@ -8131,7 +8295,7 @@ const AC = {
   render() {
     this.el.innerHTML = this.items.slice(0, 18).map((item, i) =>
       `<div class="ac-item${i === this.idx ? ' ac-selected' : ''}" onmousedown="AC.idx=${i};AC.select()">` +
-      `<span class="ac-badge ac-${item.type}">${item.type === 'kw' ? 'KW' : item.type === 'tbl' ? 'TBL' : 'COL'}</span>` +
+      `<span class="ac-badge ac-${item.type}">${item.type === 'kw' ? 'KW' : item.type === 'fn' ? 'FN' : item.type === 'tbl' ? 'TBL' : 'COL'}</span>` +
       `<span class="ac-label">${esc(item.label)}</span>` +
       (item.hint ? `<span class="ac-hint">${esc(item.hint)}</span>` : '') +
       `</div>`
@@ -8362,7 +8526,7 @@ function buildAcItems(word, context, side, customCols = null) {
     items.push({ type: 'tbl', label, insert, hint: null });
   };
   const addCol = c => items.push({ type: 'col', label: c.name, insert: c.name, hint: c.type });
-  const addKw  = k => items.push({ type: 'kw',  label: k, insert: k, hint: null });
+  const addKw  = k => items.push({ type: k.fn ? 'fn' : 'kw', label: k.label, insert: k.label, hint: null });
 
   if (context === 'table') {
     const usage = loadTableUsage(side);
@@ -8375,9 +8539,9 @@ function buildAcItems(word, context, side, customCols = null) {
     const prefixC = cols.filter(c => !wl || c.name.toLowerCase().startsWith(wl));
     const substrC = cols.filter(c => wl && !prefixC.includes(c) && c.name.toLowerCase().includes(wl));
     [...prefixC, ...substrC].slice(0, 12).forEach(addCol);
-    SQL_KEYWORDS.filter(k => !wl || k.toLowerCase().startsWith(wl)).slice(0, 4).forEach(addKw);
+    sqlTermMatches(srvType(side), wl, 4).forEach(addKw);
   } else {
-    SQL_KEYWORDS.filter(k => wl && k.toLowerCase().startsWith(wl)).slice(0, 6).forEach(addKw);
+    if (wl) sqlTermMatches(srvType(side), wl, 8).forEach(addKw);
     if (wl.length >= 1) {
       tables.filter(t => t.name.toLowerCase().startsWith(wl)).slice(0, 6).forEach(addTbl);
       cols.filter(c => c.name.toLowerCase().startsWith(wl)).slice(0, 6).forEach(addCol);
