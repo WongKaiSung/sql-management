@@ -861,3 +861,198 @@ test('Tab in the editor stays in the editor and cannot collapse the results pane
   assert.match(html, /\.cm-editor-wrap \{\s*flex-shrink: 1;/);
   assert.match(html, /\.editor-area > \.results-area \{ min-height: 80px; \}/);
 });
+
+test('index.html loads the PostgreSQL transaction module after the admin module', () => {
+  const html = readHtml();
+
+  assert.ok(html.indexOf('/pg-tx-ui.js') > html.indexOf('/pg-admin-ui.js'));
+  assert.ok(html.indexOf('/pg-admin-ui.js') > 0);
+});
+
+test('query runs send the tab transaction key and report the result back', () => {
+  const html = readHtml();
+
+  assert.match(html, /PgTx\.requestExtras\(side, runTabId\)/);
+  assert.match(html, /PgTx\.applyResult\(side, runTabId, data\.tx\)/);
+  assert.match(html, /PgTx\.applyError\(side, runTabId, e\)/);
+});
+
+test('tabs show the TX badge and the panel renders the transaction bar', () => {
+  const html = readHtml();
+
+  assert.match(html, /PgTx\.tabBadge\(side, t\.id\)/);
+  assert.match(html, /PgTx\.renderBar\(side\)/);
+});
+
+test('closing a tab with an open transaction asks first; DB rebind skips it', () => {
+  const html = readHtml();
+  const closeTab = html.slice(html.indexOf('function closeTab(side, id)'), html.indexOf('function findCompatibleReopenSide'));
+
+  assert.match(closeTab, /PgTx\.isOpen\(side, id\)/);
+  assert.match(html, /!PgTx\.isOpen\(side, at\.id\)/);
+});
+
+test('pg-tx-ui.js releases the page on pagehide with a keepalive request', () => {
+  const js = fs.readFileSync(path.join(root, 'public', 'pg-tx-ui.js'), 'utf8');
+
+  assert.match(js, /pagehide/);
+  assert.match(js, /keepalive:\s*true/);
+  assert.match(js, /\/api\/tx\/release/);
+});
+
+test('results bar has a full-window toggle in static and dynamic panels', () => {
+  const html = readHtml();
+
+  for (const id of ['msFullBtn', 'pgFullBtn']) assert.match(html, new RegExp(`id="${id}"`));
+  assert.match(html, /id="\$\{id\}FullBtn"/);
+  assert.match(html, /id="\$\{id\}FullCloseBtn"/);
+  assert.equal(count(html, /toggleResultsFullscreen\(/g) >= 4, true);
+  assert.match(html, /side \+ 'FullBtn'/);
+  for (const fn of ['openResultsFullscreen', 'closeResultsFullscreen', 'toggleResultsFullscreen']) {
+    assert.match(html, new RegExp(`function ${fn}\\(`));
+  }
+  assert.match(html, /\.results-area\.results-fullscreen\s*\{/);
+  assert.match(html, /prefers-reduced-motion: reduce\) \{ \.results-area\.results-fullscreen/);
+});
+
+test('query editor has a full-window toggle in static and dynamic panels', () => {
+  const html = readHtml();
+
+  for (const id of ['msEditorFullBtn', 'pgEditorFullBtn']) assert.match(html, new RegExp(`id="${id}"`));
+  assert.match(html, /id="\$\{id\}EditorFullBtn"/);
+  assert.match(html, /id="\$\{id\}EditorFullCloseBtn"/);
+  assert.equal(count(html, /toggleEditorFullscreen\(/g) >= 4, true);
+  assert.equal(count(html, /class="editor-fs-head"/g), 3);
+  for (const fn of ['openEditorFullscreen', 'closeEditorFullscreen', 'toggleEditorFullscreen', 'renderEditorFsHead']) {
+    assert.match(html, new RegExp(`function ${fn}\\(`));
+  }
+  assert.match(html, /\.editor-area\.editor-fullscreen\s*\{/);
+  assert.match(html, /prefers-reduced-motion: reduce\) \{ \.editor-area\.editor-fullscreen/);
+  // state is declared before renderConnectionLedger can run during init
+  assert.ok(html.indexOf('let _editorFs = null') < html.indexOf('function renderConnectionLedger('));
+});
+
+test('a height set in full-window editor mode never overwrites the saved split', () => {
+  const html = readHtml();
+
+  assert.match(html, /function _saveEditorHeight\(side, height\)/);
+  assert.equal(count(html, /localStorage\.setItem\(`\$\{EDITOR_HEIGHT_KEY\}:\$\{side\}`, String\((?:wrap\.offsetHeight|value|height)\)\)/g), 1);
+  // the splitter drag and the keyboard resize both go through it (the definition is the third match)
+  assert.equal(count(html, /(?<!function )_saveEditorHeight\(side,/g), 2);
+});
+
+test('CodeMirror binds the suggestion-closing key as Esc, the name CodeMirror 5 uses', () => {
+  const html = readHtml();
+
+  assert.equal(count(html, /'Esc': \(cm\) => \{ if \(AC\.isOpen\(\)\)/g), 2);
+  assert.doesNotMatch(html, /'Escape': \(cm\) => \{ if \(AC\.isOpen\(\)\)/);
+});
+
+test('result table header stays frozen: no later rule turns th back to position:relative', () => {
+  const html = readHtml();
+
+  assert.doesNotMatch(html, /table\.result-table th\s*\{[^}]*position:\s*relative/);
+  assert.match(html, /table\.result-table th\s*\{\s*position:\s*sticky;\s*top:\s*0/);
+  assert.match(html, /\.stmt-body\s*\{\s*max-height:\s*min\(50vh,[^}]*100cqh/);
+});
+
+test('SQL autocomplete keeps one engine-aware keyword/function list with the common terms', () => {
+  const html = readHtml().replace(/\r\n/g, '\n');
+  const vm = require('node:vm');
+
+  assert.equal(count(html, /const SQL_KEYWORDS\s*=/g), 1);
+  assert.equal(count(html, /const SQL_FUNCTIONS\s*=/g), 1);
+  assert.match(html, /\.ac-fn\s*\{/);
+  assert.match(html, /item\.type === 'fn' \? 'FN'/);
+
+  const startAt = html.indexOf('const SQL_KEYWORDS');
+  const endAt = html.indexOf('function sqlTermMatches');
+  const fnEnd = html.indexOf('\n}\n', endAt) + 3;
+  assert.ok(startAt > 0 && endAt > startAt);
+  const ctx = vm.createContext({});
+  vm.runInContext(html.slice(startAt, fnEnd).replace(/^const /gm, 'var ') + '\nthis.sqlTermsFor = sqlTermsFor; this.sqlTermMatches = sqlTermMatches;', ctx);
+  const labels = (engine) => new Set(ctx.sqlTermsFor(engine).map(t => t.label.toLowerCase()));
+  const ms = labels('ms'), pg = labels('pg');
+
+  for (const k of ['select', 'group by', 'left outer join', 'union all', 'case', 'row_number', 'string_agg']) {
+    assert.ok(ms.has(k) && pg.has(k), `${k} offered to both engines`);
+  }
+  for (const k of ['dateadd', 'datediff', 'eomonth', 'charindex', 'isnull', 'iif', 'string_split', 'openjson', 'json_value', 'try_cast', 'newid', 'cross apply', 'go', 'top']) {
+    assert.ok(ms.has(k), `${k} offered to SQL Server`);
+    assert.ok(!pg.has(k), `${k} not offered to PostgreSQL`);
+  }
+  for (const k of ['ilike', 'unnest', 'generate_series', 'date_trunc', 'returning', 'on conflict', 'lateral', 'jsonb_build_object', 'to_char', 'gen_random_uuid', 'savepoint', 'limit']) {
+    assert.ok(pg.has(k), `${k} offered to PostgreSQL`);
+    assert.ok(!ms.has(k), `${k} not offered to SQL Server`);
+  }
+  assert.ok(!ms.has('group_concat') && !pg.has('group_concat'), 'MySQL-only GROUP_CONCAT is gone');
+
+  const dup = ctx.sqlTermsFor('pg').map(t => t.label.toLowerCase());
+  assert.equal(new Set(dup).size, dup.length, 'no duplicate terms');
+  assert.equal(ctx.sqlTermMatches('ms', 'select', 8)[0].label, 'SELECT', 'exact match ranks first');
+  assert.equal(ctx.sqlTermMatches('ms', 'd', 8).length, 8, 'results are capped');
+  assert.ok(ctx.sqlTermMatches('ms', 'dateadd', 8)[0].fn, 'functions are flagged for the FN badge');
+});
+
+test('table and database action menus expose the generated-SQL actions for every pane', () => {
+  const html = readHtml();
+  const pgAdmin = fs.readFileSync(path.join(root, 'public', 'pg-admin-ui.js'), 'utf8');
+
+  for (const label of ['Count rows', 'Script columns', 'Script DROP TABLE', 'Script TRUNCATE TABLE', 'Copy database name', 'Refresh databases', 'List tables']) {
+    assert.ok(html.includes(`label: '${label}'`), `${label} menu entry`);
+  }
+  assert.match(html, /label: `Copy \$\{kind\} name`/, 'unqualified table/view name copy');
+  for (const fn of ['relationMenuItems', 'msTableDangerItems', 'showDatabaseActions', 'refreshDatabases', 'listTablesSql', 'openScriptTab']) {
+    assert.match(html, new RegExp(`function ${fn}\\(`), `${fn} exists`);
+  }
+  // Database menu button beside every picker: static panels and the dynamic pane template.
+  assert.match(html, /id="msDbMenuBtn"[^>]*showDatabaseActions\(event,'ms'\)/);
+  assert.match(html, /id="pgDbMenuBtn"[^>]*showDatabaseActions\(event,'pg'\)/);
+  assert.match(html, /id="\$\{id\}DbMenuBtn"[^>]*showDatabaseActions\(event,'\$\{id\}'\)/);
+  // Destructive scripts are marked danger and sit after a separator; the SQL is scripted, never run.
+  assert.match(html, /label: 'Script DROP TABLE', danger: true/);
+  assert.match(html, /\{ sep: true \}, \.\.\.danger/);
+  assert.match(pgAdmin, /label: 'Script TRUNCATE TABLE', danger: true/);
+  assert.match(html, /\.cell-ctx-menu \[role="menuitem"\]\.danger:hover/);
+});
+
+test('result grid formats temporal cells by column type without touching raw values', () => {
+  const html = readHtml();
+  const cell = html.slice(html.indexOf('function fmtCell('), html.indexOf('function valEq('));
+
+  assert.match(cell, /function fmtCell\(v, kind, tm\)/);
+  assert.match(cell, /function temporalDisplay\(v, kind, tm\)/);
+  assert.match(cell, /SQLConnectUX\.formatTemporalValue/);
+  assert.match(cell, /title="\$\{escAttr\(t\.title\)\}"/, 'tooltip carries the raw value and region');
+  assert.doesNotMatch(html, /fmtUtcToGmt8|\+08`/, 'no hard-coded GMT+8 conversion');
+  // the per-result metadata is stored for the grid and passed to every cell
+  assert.match(html, /viewState\[subId\]\._temporal = r\.temporal \|\| null;/);
+  assert.equal(count(html, /fmtCell\(row\[c\], kinds\[ci\], tm\)/g), 2, 'plain and virtualized rows');
+  // sort and export read row values, never the formatted text
+  const exportFn = html.slice(html.indexOf('function resultsToCSV('), html.indexOf('function resultsToCSV(') + 1500);
+  assert.doesNotMatch(exportFn, /fmtCell|temporalDisplay/);
+});
+
+test('SQL Server Admin is wired into the Tools menu, the sidebar menu and the Docker image', () => {
+  const html = readHtml();
+  const ui = fs.readFileSync(path.join(root, 'public', 'mssql-admin-ui.js'), 'utf8');
+  const docker = fs.readFileSync(path.join(root, 'Dockerfile'), 'utf8');
+
+  assert.match(html, /onclick="MsAdmin\.open\(\)">SQL Server Admin</);
+  assert.ok(html.indexOf('/mssql-admin-ui.js') > html.indexOf('/pg-admin-ui.js'), 'loads after the stylesheet owner');
+  assert.match(html, /window\.MsAdmin\) items\.push\(\.\.\.MsAdmin\.objectMenuItems\(side, kind, schema, name\)\)/);
+  assert.match(docker, /COPY server\.js pg-admin\.js mssql-admin\.js /);
+
+  assert.match(ui, /window\.MsAdmin = \{ open, close, objectMenuItems \}/);
+  assert.match(ui, /srvApi\(side \|\| msa\.side\) \+ '\/sqlserver-admin'/);
+  for (const tab of ['dashboard', 'databases', 'sessions', 'queries', 'waits', 'indexes', 'missing', 'backups', 'jobs']) {
+    assert.match(ui, new RegExp(`VIEWS\\.${tab} = \\{`), `${tab} view`);
+  }
+  // Destructive changes confirm first and never run from a scripted entry.
+  assert.match(ui, /confirmText: `Kill session/);
+  assert.match(ui, /function script\(sql, title\)/);
+  // The PostgreSQL window exposes the shared stylesheet the SQL Server window reuses.
+  const pg = fs.readFileSync(path.join(root, 'public', 'pg-admin-ui.js'), 'utf8');
+  assert.match(pg, /window\.PgAdmin = \{ open, close, objectMenuItems, ensureStyles \}/);
+  assert.match(pg, /\['queries', 'Queries'\]/);
+});

@@ -11,16 +11,16 @@
   *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
   :root {
-    --bg: #0d1117;
-    --surface: #161b22;
-    --surface2: #21262d;
-    --surface-alt: #1c2128;
-    --border: #30363d;
-    --border-soft: rgba(48,54,61,0.55);
-    --text: #e6edf3;
-    --text-muted: #8b949e;
-    --blue: #388bfd;
-    --blue-dim: #1f3a5f;
+    --bg: #0b1118;
+    --surface: #111923;
+    --surface2: #1a2430;
+    --surface-alt: #0f1620;
+    --border: #263445;
+    --border-soft: rgba(38,52,69,0.6);
+    --text: #dde6f0;
+    --text-muted: #8a9bb0;
+    --blue: #4d9bff;
+    --blue-dim: #15304f;
     --green: #3fb950;
     --green-dim: #1a3a24;
     --red: #f85149;
@@ -31,7 +31,7 @@
     --cyan: #79c0ff;
     --orange: #ff9e64;
     --ms-accent: #0078d4;
-    --pg-accent: #336791;
+    --pg-accent: #3d78a6;
     --scroll-thumb: rgba(255,255,255,0.12);
     --scroll-thumb-hover: rgba(255,255,255,0.26);
     /* design tokens */
@@ -60,15 +60,15 @@
 
   html[data-theme="light"] {
     --bg: #ffffff;
-    --surface: #f6f8fa;
-    --surface2: #eaeef2;
-    --surface-alt: #f0f3f6;
-    --border: #d0d7de;
-    --border-soft: rgba(208,215,222,0.6);
-    --text: #1f2328;
-    --text-muted: #656d76;
-    --blue: #0969da;
-    --blue-dim: #ddf4ff;
+    --surface: #f4f7fa;
+    --surface2: #e8edf3;
+    --surface-alt: #eef2f6;
+    --border: #d3dbe4;
+    --border-soft: rgba(211,219,228,0.7);
+    --text: #18222d;
+    --text-muted: #5b6a7b;
+    --blue: #0b63d6;
+    --blue-dim: #dcebff;
     --green: #1a7f37;
     --green-dim: #dafbe1;
     --red: #cf222e;
@@ -616,9 +616,13 @@
     position: relative;
     scrollbar-width: thin;
     scrollbar-color: var(--border) transparent;
+    container-type: size; /* lets .stmt-body size itself to the pane (cqh) */
   }
   .results-scroll > .empty-state { min-height: 100%; display: grid; place-items: center; }
   .stmt-body { overflow: auto; }
+  /* The header (th, position:sticky) freezes against .stmt-body, its own scroller. Cap that
+     scroller to the pane so the outer .results-scroll never scrolls it (and the header) away. */
+  .stmt-body { max-height: min(50vh, max(160px, calc(100cqh - 64px))); }
 
   /* Sticky horizontal scrollbar pinned to the bottom of the visible result pane.
      Mirrors the active stmt-body's scrollLeft so wide tables can be scrolled
@@ -960,6 +964,7 @@
   .ac-item:hover, .ac-item.ac-selected { background: var(--surface2); }
   .ac-badge { font-size: 9px; padding: 1px 5px; border-radius: 3px; font-weight: 600; text-transform: uppercase; width: 30px; text-align: center; flex-shrink: 0; }
   .ac-kw { background: var(--yellow-dim); color: var(--yellow); }
+  .ac-fn { background: color-mix(in srgb, var(--purple) 18%, transparent); color: var(--purple); }
   .ac-tbl { background: var(--blue-dim); color: var(--blue); }
   .ac-col { background: var(--green-dim); color: var(--green); }
   .ac-label { font-family: 'Cascadia Code', 'Fira Code', 'Consolas', monospace; overflow: hidden; text-overflow: ellipsis; }
@@ -1528,7 +1533,8 @@ th:hover .th-stats-icon, .th-stats-icon:hover { opacity: 1; color: var(--cyan); 
 }
 .col-resize-handle:hover { background: var(--blue); opacity: 0.5; }
 body.col-resize-active, body.col-resize-active * { cursor: col-resize !important; user-select: none !important; }
-table.result-table th { position: relative; overflow: visible; }
+/* sticky (not relative): still the containing block for .col-resize-handle, and keeps the header frozen. */
+table.result-table th { position: sticky; top: 0; overflow: visible; }
 
 /* ── Snippets popover ── */
 .snippets-popover {
@@ -1756,6 +1762,8 @@ table.result-table th { position: relative; overflow: visible; }
   button:focus-visible, input:focus-visible, select:focus-visible, a:focus-visible, [role="menuitem"]:focus-visible, [role="tab"]:focus-visible, [role="treeitem"]:focus-visible, [role="separator"]:focus-visible, .table-actions:focus-visible { outline: 3px solid var(--blue); outline-offset: 2px; }
   .table-actions { flex:0 0 auto; border:0; background:transparent; color:var(--text-muted); cursor:pointer; padding:2px 6px; }
   .cell-ctx-menu [role="menuitem"] { display:block; width:100%; border:0; background:transparent; color:var(--text); text-align:left; padding:6px 10px; cursor:pointer; }
+  .cell-ctx-menu [role="menuitem"]:hover, .cell-ctx-menu [role="menuitem"]:focus { background: var(--blue-dim); color: var(--blue); }
+  .cell-ctx-menu [role="menuitem"].danger:hover, .cell-ctx-menu [role="menuitem"].danger:focus { background: var(--red-dim); color: var(--red); }
   @media (max-width: 1199px) {
     header { flex-wrap:wrap; gap:7px; } header .subtitle, #appVersion { display:none; } .panels { overflow-x:auto; } .panels[data-mode="both"] .panel { min-width:560px; } .panels[data-mode="ms"] .panel, .panels[data-mode="pg"] .panel { min-width:0; } .panel-header, .results-bar, .editor-toolbar { flex-wrap:wrap; } .modal { max-width:calc(100vw - 24px)!important; max-height:calc(100vh - 24px)!important; }
   }
@@ -1765,6 +1773,673 @@ table.result-table th { position: relative; overflow: visible; }
   @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after { animation-duration:0.01ms!important; animation-iteration-count:1!important; transition-duration:0.01ms!important; scroll-behavior:auto!important; }
   }
+
+  /* ════════════════════════════════════════════════════════════════════════
+     Design refresh — console chrome ("armed state")
+     The workbench stays graphite and quiet; colour only ever means state.
+     Each panel carries a spine in its engine colour that turns amber for a
+     read-only profile and hazard-striped red for production. The target line
+     under the panel header spells out where the next statement goes (engine,
+     login@server, database, risk) and the Run button wears the same colour.
+     Type scale 11 meta / 12 controls / 13 reading / 15 titles; 4px rhythm,
+     28px controls. Later sections in this block refine earlier ones.
+     ════════════════════════════════════════════════════════════════════════ */
+  :root {
+    --font-ui: 'Segoe UI Variable Text', 'Segoe UI', -apple-system, BlinkMacSystemFont, sans-serif;
+    --font-mono: 'Cascadia Code', 'Cascadia Mono', 'Consolas', 'SF Mono', monospace;
+    --fs-meta: 11px; --fs-ctl: 12px; --fs-body: 13px; --fs-title: 15px;
+    --ctl-h: 28px;
+    --text-2: #b6c3d2;
+    --danger-fill: #c93c37;
+    --grid-head: #141d28;
+    --zebra: rgba(255,255,255,0.022);
+    --row-hover: rgba(77,155,255,0.075);
+    --row-selected: rgba(77,155,255,0.13);
+    --hazard: repeating-linear-gradient(135deg, var(--red) 0 4px, #4a1513 4px 8px);
+  }
+  html[data-theme="light"] {
+    --text-2: #344353;
+    --danger-fill: #cf222e;
+    --grid-head: #eef2f6;
+    --zebra: rgba(20,40,70,0.028);
+    --row-hover: rgba(11,99,214,0.06);
+    --row-selected: rgba(11,99,214,0.11);
+    --hazard: repeating-linear-gradient(135deg, var(--red) 0 4px, #ffd9d4 4px 8px);
+  }
+  body { font-family: var(--font-ui); font-size: var(--fs-body); }
+  kbd { font-family: var(--font-mono); }
+
+  /* Engine identity and risk, resolved once per panel */
+  .panel { --engine: var(--ms-accent); --spine: var(--engine); }
+  .panel:has(> .panel-header .pg-badge) { --engine: var(--pg-accent); }
+  .panel:has(> .connection-ledger .ledger-safe) { --spine: var(--yellow); }
+  .panel:has(> .connection-ledger .ledger-prod) { --spine: var(--red); }
+
+  /* Icons — one stroke family everywhere instead of mixed emoji */
+  .ico { width: 15px; height: 15px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; vertical-align: -3px; }
+  .btn .ico { margin-right: 6px; }
+  .btn > .ico:only-child { margin: 0; }
+  .btn .ico-chev { width: 12px; height: 12px; margin: 0 0 0 6px; opacity: .7; vertical-align: -2px; }
+  [data-ico]::before {
+    content: ''; width: 15px; height: 15px; flex: none; background: currentColor; opacity: .7;
+    -webkit-mask: var(--ico) center / 15px no-repeat; mask: var(--ico) center / 15px no-repeat;
+  }
+  [data-ico="admin"] { --ico: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='2.5' y='2.6' width='11' height='4.6' rx='1.3'/%3E%3Crect x='2.5' y='8.8' width='11' height='4.6' rx='1.3'/%3E%3Cpath d='M5 4.9h.01M5 11.1h.01'/%3E%3C/svg%3E"); }
+  [data-ico="decompress"] { --ico: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M8 2.4v4.2M5.9 4.6 8 6.7l2.1-2.1M8 13.6V9.4M5.9 11.4 8 9.3l2.1 2.1M3 8h10'/%3E%3C/svg%3E"); }
+  [data-ico="textdiff"] { --ico: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='2.3' y='2.6' width='4.9' height='10.8' rx='1.2'/%3E%3Crect x='8.8' y='2.6' width='4.9' height='10.8' rx='1.2'/%3E%3Cpath d='M3.9 5.4h1.7M10.4 5.4h1.7M10.4 8h1.7'/%3E%3C/svg%3E"); }
+  [data-ico="compare"] { --ico: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5.5 3 2.8 5.7l2.7 2.7M2.8 5.7h8.4M10.5 13l2.7-2.7-2.7-2.7M13.2 10.3H4.8'/%3E%3C/svg%3E"); }
+  [data-ico="library"] { --ico: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4.4 2.6h7.2v10.8L8 11l-3.6 2.4z'/%3E%3C/svg%3E"); }
+  [data-ico="export"] { --ico: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M8 10.2V2.8M5.2 5.6 8 2.8l2.8 2.8M3 13.2h10'/%3E%3C/svg%3E"); }
+  [data-ico="import"] { --ico: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M8 2.8v7.4M5.2 7.4 8 10.2l2.8-2.8M3 13.2h10'/%3E%3C/svg%3E"); }
+  [data-ico="restore"] { --ico: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.6 6.6h6.1a2.9 2.9 0 0 1 0 5.8H6.6M6 4.2 3.6 6.6 6 9'/%3E%3C/svg%3E"); }
+  [data-ico="keys"] { --ico: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='1.8' y='4' width='12.4' height='8' rx='1.6'/%3E%3Cpath d='M4.4 6.8h.01M6.8 6.8h.01M9.2 6.8h.01M11.6 6.8h.01M5.2 9.4h5.6'/%3E%3C/svg%3E"); }
+  [data-ico="theme-dark"] { --ico: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M13 9.7A5.3 5.3 0 1 1 6.3 3a4.2 4.2 0 0 0 6.7 6.7z'/%3E%3C/svg%3E"); }
+  [data-ico="theme-light"] { --ico: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='8' cy='8' r='2.7'/%3E%3Cpath d='M8 1.8v1.4M8 12.8v1.4M1.8 8h1.4M12.8 8h1.4M3.6 3.6l1 1M11.4 11.4l1 1M3.6 12.4l1-1M11.4 4.6l1-1'/%3E%3C/svg%3E"); }
+  [data-ico="theme-system"] { --ico: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='2' y='2.8' width='12' height='8.4' rx='1.4'/%3E%3Cpath d='M6 13.4h4M8 11.2v2.2'/%3E%3C/svg%3E"); }
+
+  /* ── Buttons ── */
+  .btn { font-weight: 600; }
+  .btn-sm { padding: 5px 11px; font-size: var(--fs-ctl); line-height: 16px; }
+  header .btn-sm, .panel-header .btn-sm, .editor-toolbar .btn-sm, .modal-footer .btn-sm {
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: var(--ctl-h);
+  }
+  .panel-header .btn-secondary { background: transparent; border-color: transparent; color: var(--text-muted); }
+  .panel-header .btn-secondary:hover { background: var(--surface2); border-color: transparent; color: var(--text); }
+  .btn-quiet { background: transparent; border-color: transparent; color: var(--text-muted); }
+  .btn-quiet:hover { background: var(--red-dim); border-color: transparent; color: var(--red); }
+
+  /* ── App header: the shell, darkest layer ── */
+  header { min-height: 48px; padding: 0 16px; gap: 12px; background: var(--bg); }
+  .brand-mark {
+    width: 26px; height: 26px; flex: none; display: grid; place-items: center; border-radius: 7px;
+    background: linear-gradient(135deg, var(--ms-accent) 50%, var(--pg-accent) 50%);
+    box-shadow: inset 0 0 0 1px rgba(255,255,255,0.2);
+  }
+  .brand-mark svg { width: 15px; height: 15px; fill: none; stroke: #fff; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
+  header h1 { font-size: 14px; font-weight: 650; letter-spacing: -0.01em; }
+  header .subtitle { font-size: var(--fs-meta); }
+  #appToolsBtn { background: transparent; border-color: var(--border); color: var(--text-2); }
+  #appToolsBtn:hover, #appToolsBtn[aria-expanded="true"] { background: var(--surface2); color: var(--text); }
+
+  .mode-selector { padding: 3px; gap: 2px; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; box-shadow: none; }
+  .mode-selector .mode-btn {
+    display: inline-flex; align-items: center; gap: 8px; height: 26px; padding: 0 14px; border: 0; border-radius: 5px;
+    background: transparent; color: var(--text-muted); font-size: var(--fs-ctl); font-weight: 600;
+  }
+  .mode-selector .mode-btn::before { content: ''; width: 7px; height: 7px; border-radius: 50%; flex: none; }
+  #modeMsBtn::before { background: var(--ms-accent); }
+  #modePgBtn::before { background: var(--pg-accent); }
+  .mode-selector .mode-btn:hover { background: var(--surface2); color: var(--text); }
+  #modeMsBtn.active { background: var(--ms-accent); color: #fff; }
+  #modePgBtn.active { background: var(--pg-accent); color: #fff; }
+  #modeMsBtn.active::before, #modePgBtn.active::before { background: #fff; }
+
+  /* ── Menus: icon, label, grouped by separators ── */
+  .app-menu { min-width: 236px; padding: 6px; border-radius: 8px; box-shadow: var(--shadow-lg); }
+  .app-menu [role="menuitem"] {
+    display: flex; align-items: center; gap: 10px; min-height: 30px; padding: 0 10px;
+    font-size: var(--fs-body); border-radius: 5px; color: var(--text);
+  }
+  .app-menu [role="menuitem"]:hover, .app-menu [role="menuitem"]:focus-visible { background: var(--surface2); }
+  .app-menu [role="menuitem"]:hover::before { opacity: 1; }
+  .app-menu-sep { height: 1px; margin: 6px 4px; border: 0; background: var(--border); }
+  .app-menu-note { display: block; padding: 2px 10px 6px 35px; color: var(--text-muted); font-size: var(--fs-meta); }
+
+  .tab-ctx-menu, .cell-ctx-menu { min-width: 200px; padding: 6px; border-radius: 8px; background: var(--surface); box-shadow: var(--shadow-lg); }
+  .cell-ctx-menu [role="menuitem"] { min-height: 30px; padding: 0 10px; border-radius: 5px; font-size: var(--fs-body); }
+  .cell-ctx-menu [role="menuitem"]:hover, .cell-ctx-menu [role="menuitem"]:focus { background: var(--surface2); color: var(--text); }
+  .cell-ctx-menu [role="menuitem"].danger { color: var(--red); }
+  .cell-ctx-menu [role="menuitem"].danger:hover, .cell-ctx-menu [role="menuitem"].danger:focus { background: var(--red-dim); color: var(--red); }
+  .cell-ctx-head {
+    max-width: 320px; padding: 4px 10px 8px; margin-bottom: 4px; border-bottom: 1px solid var(--border);
+    color: var(--text-muted); font-size: var(--fs-meta); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  .cell-ctx-head b { color: var(--text); font-weight: 600; font-size: var(--fs-ctl); }
+  .tab-ctx-sep, .cell-ctx-sep { margin: 6px 4px; }
+  .tab-ctx-item { border-radius: 5px; font-size: var(--fs-body); }
+
+  /* ── Panel header: profiles, database, panel tools ── */
+  .panel-header {
+    position: relative; min-height: 44px; padding: 8px 12px 8px 16px; gap: 8px;
+    background: var(--surface); border-bottom: 0; container-type: inline-size;
+  }
+  .panel > .panel-header::before, .panel > .connection-ledger::before {
+    content: ''; position: absolute; inset: 0 auto 0 0; width: 4px; background: var(--spine);
+  }
+  .panel:has(> .connection-ledger .ledger-prod) > .panel-header::before,
+  .panel:has(> .connection-ledger .ledger-prod) > .connection-ledger::before { width: 6px; background: var(--hazard); }
+  .panel:has(> .connection-ledger .ledger-prod) > .panel-header { background: color-mix(in srgb, var(--red) 6%, var(--surface)); }
+  /* the engine is named in the target line below; the header keeps the controls */
+  .panel > .panel-header > .db-badge { display: none; }
+  .panels[data-mode="both"] .panel.active-pane > .panel-header { box-shadow: inset 0 2px 0 var(--blue); }
+  .panel-header .db-badge { padding: 2px 8px; border-radius: 4px; font-size: var(--fs-meta); font-weight: 650; letter-spacing: 0; text-transform: none; box-shadow: none; }
+  .panel > .panel-header > .health-dot { display: none; }
+  .pg-db-select, .srv-type-select {
+    height: var(--ctl-h); padding: 0 8px; border: 1px solid var(--border); border-radius: 6px;
+    background-color: var(--bg); color: var(--text); font-size: var(--fs-body);
+  }
+  .panel-header > .pg-db-select { font-weight: 500; min-width: 180px; }
+  .panel-header > [id$="DbMenuBtn"] { width: var(--ctl-h); padding: 0; border-color: var(--border); margin-left: -4px; }
+  .pg-db-select:hover, .srv-type-select:hover { border-color: color-mix(in srgb, var(--text-muted) 55%, var(--border)); }
+  .srv-type-select { font-size: var(--fs-ctl); font-weight: 600; }
+  .pool-status, .health-dot { font-family: var(--font-ui); font-size: var(--fs-meta); font-variant-numeric: tabular-nums; }
+
+  .profile-toggle { padding: 2px; gap: 2px; border: 1px solid var(--border); border-radius: 7px; background: var(--bg); }
+  .profile-btn, .profile-add-btn {
+    height: 22px; padding: 0 10px; border: 0; border-radius: 5px; background: transparent;
+    color: var(--text-muted); font-size: var(--fs-ctl); font-weight: 500;
+  }
+  .profile-btn:not(:first-child), .profile-toggle .profile-add-btn:not(:first-child) { border-left: 0; }
+  .profile-btn:hover, .profile-add-btn:hover { background: var(--surface2); color: var(--text); }
+  .profile-btn.active { background: var(--surface2); color: var(--text); font-weight: 600; box-shadow: inset 0 0 0 1px var(--border); }
+  .profile-btn.readonly { border: 0; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--yellow) 55%, transparent); }
+  .profile-btn.active.readonly { background: var(--yellow-dim); color: var(--yellow); box-shadow: inset 0 0 0 1px var(--yellow); }
+  .profile-add-btn { width: 24px; padding: 0; font-size: 14px; }
+
+  /* ── Target line: where the next statement goes ── */
+  .connection-ledger {
+    position: relative; min-height: 32px; padding: 0 12px 0 16px; gap: 10px;
+    background: var(--surface-alt); border-top: 1px solid var(--border-soft); border-bottom: 1px solid var(--border);
+    color: var(--text-muted); font-size: var(--fs-ctl);
+  }
+  .connection-ledger:has(.ledger-safe) { background: color-mix(in srgb, var(--yellow) 8%, var(--surface-alt)); }
+  .connection-ledger:has(.ledger-prod) { background: color-mix(in srgb, var(--red) 12%, var(--surface-alt)); }
+  .connection-ledger[aria-current="true"] { box-shadow: none; }
+  .connection-ledger > [id$="LedgerConnection"] { order: 1; flex: 0 1 auto; display: inline-flex; align-items: center; gap: 8px; color: var(--text-2); }
+  .connection-ledger > [id$="LedgerDatabase"] { order: 2; flex: 1 1 auto; color: var(--text); font-size: var(--fs-body); font-weight: 650; }
+  .connection-ledger > [id$="LedgerDatabase"]::before { content: '›'; margin-right: 10px; color: var(--text-muted); font-weight: 400; }
+  .connection-ledger > [id$="LedgerHealth"] { order: 3; display: inline-flex; align-items: center; gap: 6px; font-size: var(--fs-meta); font-variant-numeric: tabular-nums; }
+  .connection-ledger > [id$="LedgerHealth"]::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: var(--text-muted); flex: none; }
+  .connection-ledger > [data-state="ok"]::before { background: var(--green); }
+  .connection-ledger > [data-state="slow"]::before { background: var(--yellow); }
+  .connection-ledger > [data-state="down"]::before { background: var(--red); }
+  .connection-ledger > [data-state="down"] { color: var(--red); }
+  .connection-ledger > [id$="LedgerSafety"] { order: 4; }
+  .connection-ledger > [id$="LedgerEnv"] { order: 5; }
+  .lg-engine {
+    flex: none; height: 20px; padding: 0 7px; border-radius: 4px; background: var(--engine); color: #fff;
+    font-size: var(--fs-meta); font-weight: 650; line-height: 20px;
+  }
+  .lg-profile {
+    flex: none; height: 20px; padding: 0 7px; border-radius: 4px; box-shadow: inset 0 0 0 1px var(--border);
+    color: var(--text); font-size: var(--fs-meta); font-weight: 600; line-height: 20px;
+  }
+  .lg-addr { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .ledger-badge {
+    flex: none; display: inline-flex; align-items: center; height: 20px; padding: 0 8px; border-radius: 4px;
+    background: transparent; color: var(--text-muted); box-shadow: none;
+    font-size: var(--fs-meta); font-weight: 650; text-transform: none; letter-spacing: 0;
+  }
+  /* calm states stay quiet: "Standard" is for screen readers, "Writable" is plain text */
+  .ledger-badge[id$="LedgerEnv"]:not(.ledger-prod) {
+    position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0;
+  }
+  .ledger-badge[id$="LedgerSafety"]:not(.ledger-safe) { padding: 0; font-weight: 500; }
+  .ledger-badge.ledger-safe { background: var(--yellow-dim); color: var(--yellow); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--yellow) 60%, transparent); }
+  .ledger-badge.ledger-prod { background: var(--danger-fill); color: #fff; }
+  .connection-ledger:has(.ledger-prod) .ledger-badge[id$="LedgerSafety"]:not(.ledger-safe) {
+    padding: 0 8px; color: var(--red); font-weight: 650; box-shadow: inset 0 0 0 1px var(--red);
+  }
+
+  /* ── Sidebar tree ── */
+  .table-sidebar { background: var(--surface); }
+  .sidebar-search { padding: 8px 8px 6px; }
+  .sidebar-search input {
+    height: var(--ctl-h); padding: 0 24px 0 29px; border-radius: 6px; font-size: var(--fs-body);
+    background: var(--bg) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%238a9bb0' stroke-width='1.6' stroke-linecap='round'%3E%3Ccircle cx='7' cy='7' r='4.2'/%3E%3Cpath d='m10.2 10.2 3.3 3.3'/%3E%3C/svg%3E") no-repeat 9px center / 14px;
+  }
+  .sidebar-search .search-clear { right: 6px; }
+  .counts-btn {
+    display: inline-flex; align-items: center; gap: 6px; flex: none; height: 24px; padding: 0 6px;
+    border-color: transparent; background: transparent; color: var(--text-muted); font-size: var(--fs-ctl);
+  }
+  .counts-btn:hover { background: var(--surface2); border-color: transparent; color: var(--text); }
+  .table-sidebar > .counts-btn { margin: 4px 10px 0; flex: none; }
+  .table-list { padding: 2px 0 12px; }
+  .schema-group {
+    min-height: 28px; padding: 0 10px 0 8px; gap: 6px; border-radius: 0;
+    font-size: var(--fs-ctl); font-weight: 650; letter-spacing: 0; text-transform: none; color: var(--text);
+  }
+  .schema-group.object-group, html[data-theme="light"] .schema-group.object-group { background: transparent; margin-top: 2px; }
+  .schema-group.sub { min-height: 26px; padding-left: 20px; color: var(--text-2); font-weight: 600; }
+  .schema-group:hover { background: var(--surface2); }
+  .schema-group .schema-chev, .schema-toggle { font-size: 0 !important; display: inline-flex; align-items: center; justify-content: center; width: 12px; height: 12px; flex: none; color: var(--text-muted); }
+  .schema-group .schema-chev::before, .schema-toggle::before {
+    content: ''; width: 5px; height: 5px; border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor;
+    transform: translateX(-1px) rotate(-45deg); transition: transform .12s ease;
+  }
+  .schema-group[aria-expanded="true"] > .schema-chev::before, .schema-toggle.open::before { transform: translateY(-1px) rotate(45deg); }
+  .schema-group .schema-tcount { font-family: var(--font-ui); font-size: var(--fs-meta); font-weight: 500; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+  .table-row { position: relative; min-height: 26px; padding-left: 30px; }
+  .table-row::before { content: ''; position: absolute; left: 25px; top: 0; bottom: 0; width: 1px; background: var(--border); opacity: .7; }
+  .table-row:has(> [data-action="open-view"], > [data-action="open-proc"]) { padding-left: 10px; }
+  .table-row:has(> [data-action="open-view"], > [data-action="open-proc"])::before { left: 13px; }
+  .schema-toggle { width: 16px; height: auto; align-self: stretch; padding: 0; cursor: pointer; }
+  .schema-toggle:hover { color: var(--text); }
+  .table-item {
+    min-height: 24px; margin: 0 6px 0 0; padding: 0 8px 0 6px; border-radius: 5px;
+    font-size: var(--fs-body); color: var(--text-2);
+  }
+  .table-item:hover { background: var(--surface2); color: var(--text); }
+  .table-item.active { background: var(--blue-dim); color: var(--text); font-weight: 600; box-shadow: inset 2px 0 0 var(--blue); }
+  .ti-ico { width: 13px; height: 13px; margin-right: 7px; vertical-align: -2px; color: var(--text-muted); }
+  .table-row-count { font-size: var(--fs-meta); color: var(--text-muted); font-variant-numeric: tabular-nums; }
+  .table-col-count { font-size: var(--fs-meta); line-height: 16px; border-radius: 4px; padding: 0 5px; }
+  /* row actions appear where the pointer or keyboard is, so names keep the width */
+  .table-actions {
+    position: absolute; right: 6px; top: 50%; transform: translateY(-50%); height: 22px; padding: 0 6px; border-radius: 4px;
+    background: var(--surface2); color: var(--text-muted); opacity: 0; line-height: 1;
+  }
+  .table-row:hover > .table-actions, .table-row:focus-within > .table-actions,
+  .table-row:has(> .table-item.active) > .table-actions { opacity: 1; }
+  .table-row:has(> .table-item.active) > .table-actions { background: transparent; }
+  .table-actions:hover { color: var(--text); background: var(--border); }
+  /* the overlaid row ⋯ (22px) must not cover the row-count / column-count badges */
+  .table-row .ti-meta { margin-right: 18px; }
+  .column-list { margin: 0 0 4px 40px; border-left: 1px solid var(--border); background: transparent; border-radius: 0; }
+  .column-item { font-size: var(--fs-ctl); }
+
+  /* ── Query tabs ── */
+  .tab-bar { align-items: flex-end; gap: 2px; min-height: 34px; padding: 4px 8px 0; border-bottom: 0; background: var(--surface-alt); box-shadow: inset 0 -1px 0 var(--border); }
+  .tab-item {
+    height: 30px; min-width: 96px; padding: 0 8px 0 12px; border: 1px solid transparent; border-bottom: 0;
+    border-radius: 6px 6px 0 0; font-size: var(--fs-ctl); color: var(--text-muted);
+  }
+  .tab-item.active {
+    height: 30px; margin-bottom: 0; border-color: var(--border); background: var(--surface); color: var(--text);
+    font-weight: 600; box-shadow: inset 0 2px 0 var(--engine);
+  }
+  .tab-stats { font-family: var(--font-ui); font-size: var(--fs-meta); font-weight: 500; font-variant-numeric: tabular-nums; }
+  .tab-add { align-self: center; width: 28px; height: 26px; padding: 0; border-radius: 5px; line-height: 24px; text-align: center; }
+
+  /* ── Editor toolbar: Run first, tools grouped, state on the right ── */
+  .editor-toolbar { justify-content: flex-start; min-height: 42px; padding: 7px 12px; gap: 2px; background: var(--surface); }
+  .editor-toolbar .history-btn {
+    display: inline-flex; align-items: center; gap: 6px; height: var(--ctl-h); padding: 0 9px; border-color: transparent;
+    background: transparent; color: var(--text-muted); font-size: var(--fs-ctl); font-weight: 500;
+  }
+  .editor-toolbar .history-btn:hover { background: var(--surface2); border-color: transparent; color: var(--text); }
+  .editor-toolbar .history-btn > span, .editor-toolbar .btn > span { flex: none; font-size: inherit; color: inherit; }
+  .tb-sep { flex: none; width: 1px; height: 18px; margin: 0 8px; background: var(--border); }
+  .tb-spacer { flex: 1; min-width: 8px; }
+  .run-btn {
+    padding: 0 10px 0 11px; border-color: transparent; background: var(--engine); color: #fff; font-weight: 650;
+    box-shadow: 0 1px 2px rgba(0,0,0,0.25);
+  }
+  .run-btn:hover { background: var(--engine); filter: brightness(1.12); }
+  .run-btn kbd {
+    display: inline-block; margin-left: 9px; padding: 0 5px; border-radius: 4px; vertical-align: 1px;
+    background: rgba(255,255,255,0.2); font-size: var(--fs-meta); font-weight: 500; line-height: 16px;
+  }
+  /* production and writable: the trigger turns red with the target */
+  .panel:has(> .connection-ledger .ledger-prod):not(:has(> .connection-ledger .ledger-safe)) .run-btn {
+    background: var(--danger-fill); box-shadow: 0 0 0 3px color-mix(in srgb, var(--red) 25%, transparent);
+  }
+  .editor-toolbar .btn-danger[id$="CancelBtn"] { background: var(--red-dim); border-color: var(--red); color: var(--red); }
+  .editor-toolbar span.run-badge { flex: 0 0 auto; }
+  .editor-toolbar .run-badge { align-items: center; gap: 6px; height: 22px; padding: 0 9px; margin-right: 6px; border-radius: 999px; font-size: var(--fs-meta); font-weight: 600; }
+  .editor-toolbar .run-badge.modified, .editor-toolbar .run-badge.fresh, .editor-toolbar .run-badge.error { display: inline-flex; }
+  .editor-toolbar .run-badge::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+  .editor-toolbar .run-badge.fresh { background: transparent; color: var(--green); }
+
+  /* ── Editor ── */
+  .cm-editor-wrap { border-left: 2px solid transparent; }
+  .cm-editor-wrap.state-fresh { border-left: 2px solid transparent; }
+  .cm-editor-wrap.state-modified { border-left: 2px solid var(--yellow); }
+  .cm-editor-wrap.state-error { border-left: 2px solid var(--red); }
+  .cm-editor-wrap .CodeMirror-gutters { background: var(--bg) !important; border-right: 1px solid var(--border-soft) !important; }
+  .cm-editor-wrap .CodeMirror-linenumber { opacity: .7; }
+  .cm-editor-wrap .CodeMirror .cm-keyword { font-weight: 500; }
+
+  /* ── Splitter: a visible grip so it reads as draggable ── */
+  .editor-divider { position: relative; height: 7px; background: var(--surface-alt); border-block: 1px solid var(--border); }
+  .editor-divider::after {
+    content: ''; position: absolute; left: 50%; top: 50%; width: 32px; height: 2px; border-radius: 2px;
+    background: var(--text-muted); opacity: .4; transform: translate(-50%, -50%);
+  }
+  .editor-divider:hover, .editor-divider.dragging { background: var(--blue); border-color: var(--blue); }
+  .editor-divider:hover::after, .editor-divider.dragging::after { background: #fff; opacity: .85; }
+
+  /* ── Results bar ── */
+  .results-bar { min-height: 42px; padding: 6px 12px; gap: 8px; }
+  .results-bar .row-count { flex: 0 0 auto; white-space: nowrap; font-size: var(--fs-ctl); font-weight: 600; color: var(--text); font-variant-numeric: tabular-nums; }
+  .results-bar .row-count.is-error, .row-count.is-error { color: var(--red); }
+  .results-bar .exec-time { white-space: nowrap; font-family: var(--font-ui); font-size: var(--fs-meta); color: var(--text-muted); font-variant-numeric: tabular-nums; }
+  .find-in-results { margin-left: 4px; }
+  .find-in-results input { height: var(--ctl-h); border-radius: 6px; font-size: var(--fs-ctl); }
+  .export-group {
+    display: none; flex: none; align-items: stretch; overflow: hidden; height: var(--ctl-h);
+    border: 1px solid var(--border); border-radius: 6px; background: transparent;
+  }
+  .export-group:has(.export-btn.visible) { display: inline-flex; }
+  .export-label { display: grid; place-items: center; padding: 0 8px; border-right: 1px solid var(--border); color: var(--text-muted); font-size: var(--fs-meta); font-weight: 650; }
+  .export-group .export-btn { width: 28px; min-height: 26px; padding: 0; border: 0; border-radius: 0; background: transparent; color: var(--text-muted); }
+  .export-group .export-btn.visible { display: inline-grid; place-items: center; }
+  .export-group .export-btn + .export-btn { border-left: 1px solid var(--border); }
+  .export-group .export-btn:hover { background: var(--surface2); color: var(--text); }
+  .export-btn { border-radius: 6px; }
+  .export-btn .ico { margin: 0; vertical-align: 0; }
+  .export-chart.visible, .export-more.visible { display: inline-flex; align-items: center; gap: 6px; height: var(--ctl-h); }
+  .export-chart, .export-more, .export-full { border-color: transparent; background: transparent; color: var(--text-muted); }
+  .export-chart:hover, .export-more:hover, .export-full:hover { background: var(--surface2); color: var(--text); }
+  .export-more { padding: 4px 8px; }
+
+  /* ── Statement blocks and the result grid ── */
+  .stmt-block { margin-bottom: 12px; border: 1px solid var(--border); border-radius: 6px; background: var(--bg); box-shadow: none; overflow: hidden; }
+  .stmt-header { min-height: 34px; padding: 3px 6px 3px 12px; gap: 10px; background: var(--surface); border-bottom: 1px solid var(--border); font-size: var(--fs-ctl); }
+  .stmt-label { color: var(--text-muted); font-weight: 600; white-space: nowrap; }
+  .results-scroll:not(:has(> .stmt-block ~ .stmt-block, > .error-box)) .stmt-label { display: none; }
+  .stmt-preview { font-family: var(--font-mono); font-size: var(--fs-meta); color: var(--text-2); }
+  .stmt-meta { font-size: var(--fs-meta); font-variant-numeric: tabular-nums; }
+  .stmt-header .btn-sm { display: inline-flex; align-items: center; height: 26px; padding: 0 8px; border-color: transparent; background: transparent; color: var(--text-muted); font-weight: 500; }
+  .stmt-header .btn-sm:hover { background: var(--surface2); color: var(--text); }
+
+  table.result-table { width: auto; min-width: 240px; font-size: var(--fs-body); font-variant-numeric: tabular-nums; }
+  table.result-table th:not(.row-num-col) { min-width: 88px; }
+  .stmt-body > table.result-table { align-self: flex-start; }
+  table.result-table th {
+    padding: 7px 12px 6px; background: var(--grid-head); border-bottom: 0; box-shadow: inset 0 -1px 0 var(--border);
+    color: var(--text); font-size: var(--fs-ctl); font-weight: 600; letter-spacing: 0; vertical-align: top;
+  }
+  table.result-table th.num { text-align: right; }
+  .th-label { gap: 6px; color: var(--text); }
+  .th-label:hover { color: var(--blue); }
+  .sort-ind { font-size: var(--fs-meta); }
+  .col-type { font-family: var(--font-ui); font-size: var(--fs-meta); font-weight: 400; color: var(--text-muted); margin-top: 0; }
+  .th-stats-icon { opacity: 0; font-size: var(--fs-meta); color: var(--text-muted); }
+  th:hover .th-stats-icon, th:focus-within .th-stats-icon { opacity: 1; }
+  .th-filter {
+    width: 0; min-width: 100%; height: 24px; margin-top: 5px; padding: 0 8px 0 24px; border: 1px solid transparent; border-radius: 4px;
+    background: transparent url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%237f8fa2' stroke-width='1.6' stroke-linejoin='round'%3E%3Cpath d='M2.6 3.4h10.8L9.2 8.5v4l-2.4 1.1V8.5z'/%3E%3C/svg%3E") no-repeat 7px center / 12px;
+    color: var(--text); font-size: var(--fs-meta); font-weight: 400; text-align: left;
+  }
+  .th-filter:hover { border-color: var(--border); background-color: var(--bg); }
+  .th-filter::placeholder { color: var(--text-muted); opacity: .85; }
+  .th-filter:not(:placeholder-shown) { border-color: color-mix(in srgb, var(--blue) 55%, transparent); background-color: var(--blue-dim); }
+  table.result-table td { padding: 5px 12px; border-bottom: 1px solid var(--border-soft); color: var(--text); }
+  table.result-table td.num { text-align: right; }
+  table.result-table tbody tr:nth-child(even) td { background: var(--zebra); }
+  table.result-table tbody tr:hover td { background: var(--row-hover); }
+  table.result-table tbody tr.row-selected > td { background: var(--row-selected); }
+  .row-num-col { font-size: var(--fs-meta); }
+  table.result-table td.row-num-col { color: var(--text-muted); }
+  .null-val {
+    display: inline-block; padding: 0 5px; border-radius: 3px; background: var(--surface2); color: var(--text-muted);
+    font-size: var(--fs-meta); font-style: normal; font-weight: 500; line-height: 17px; letter-spacing: .02em;
+  }
+  td.cell-selected .null-val { background: transparent; }
+
+  /* ── Errors: say what failed and where, readable rather than all-red ── */
+  .error-box {
+    margin: 12px; padding: 12px 14px 12px 16px; border: 1px solid color-mix(in srgb, var(--red) 40%, var(--border));
+    border-left: 3px solid var(--red); border-radius: 6px; background: color-mix(in srgb, var(--red) 7%, var(--surface));
+    color: var(--text); font-family: var(--font-ui); font-size: var(--fs-body); box-shadow: none;
+  }
+  .err-row { gap: 8px; margin-bottom: 6px; }
+  .err-title { color: var(--red); font-weight: 650; font-size: var(--fs-body); }
+  .err-loc { height: 20px; display: inline-flex; align-items: center; padding: 0 7px; border-radius: 4px; background: transparent; color: var(--red); box-shadow: inset 0 0 0 1px currentColor; font-size: var(--fs-meta); font-weight: 600; }
+  .err-jump { height: 24px; padding: 0 10px; border-radius: 5px; font-size: var(--fs-ctl); font-weight: 600; }
+  .err-msg { font-family: var(--font-mono); font-size: var(--fs-ctl); line-height: 1.6; color: var(--text); }
+  .err-hint { margin-top: 8px; font-size: var(--fs-ctl); font-style: normal; color: var(--text-muted); opacity: 1; }
+
+  /* ── Empty states: say what to do next ── */
+  .results-scroll > .empty-state {
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; min-height: 100%; padding: 24px;
+  }
+  .empty-state strong { color: var(--text); font-size: var(--fs-body); font-weight: 600; }
+  .empty-state > span { max-width: 52ch; font-size: var(--fs-ctl); line-height: 1.6; }
+  .empty-ico { width: 44px; height: 44px; margin-bottom: 6px; fill: none; stroke: var(--text-muted); stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; opacity: .45; }
+  .empty-state kbd {
+    padding: 1px 6px; border: 1px solid var(--border); border-bottom-width: 2px; border-radius: 4px;
+    background: var(--surface2); color: var(--text); font-size: var(--fs-meta);
+  }
+
+  /* ── Toasts: neutral card, the edge carries the outcome ── */
+  .toast, .toast.toast-success, .toast.toast-error, .toast.toast-info {
+    gap: 10px; min-height: 40px; padding: 8px 14px 8px 12px; max-width: 420px;
+    border: 1px solid var(--border); border-left: 3px solid var(--tone, var(--blue)); border-radius: 8px;
+    background: var(--surface2); color: var(--text); font-size: var(--fs-ctl); box-shadow: var(--shadow-lg);
+  }
+  .toast-success { --tone: var(--green); }
+  .toast-error { --tone: var(--red); }
+  .toast-info { --tone: var(--blue); }
+  .toast-ico { display: inline-flex; color: var(--tone, var(--blue)); }
+  .toast-ico .ico { width: 16px; height: 16px; }
+  .toast-action { border-color: var(--border); border-radius: 5px; padding: 3px 9px; color: var(--text); font-weight: 600; }
+  .toast-action:hover { background: var(--border); }
+
+  /* ── Dialogs: labelled sections, one clear primary action ── */
+  .modal-header { padding: 16px 20px 12px; }
+  .modal-header h3 { font-size: var(--fs-title); font-weight: 650; }
+  .modal-body { padding: 16px 20px; gap: 12px; }
+  .modal-field label { font-size: var(--fs-ctl); font-weight: 600; letter-spacing: 0; text-transform: none; color: var(--text-2); }
+  .modal-field input:not([type="checkbox"]) { min-height: 32px; padding: 0 10px; border-radius: 6px; font-size: var(--fs-body); }
+  .modal-footer { padding: 12px 20px; background: var(--surface-alt); border-radius: 0 0 var(--radius-lg) var(--radius-lg); }
+  .modal-footer .btn-sm { min-height: 30px; padding: 0 14px; }
+  .conn-divider { margin: 2px 0; border-top-color: var(--border-soft); }
+  .conn-option { display: flex; align-items: center; gap: 10px; }
+  .conn-option > label { font-size: var(--fs-body) !important; font-weight: 500; color: var(--text); cursor: pointer; }
+  .conn-option input[type="checkbox"], .conn-safety input[type="checkbox"] { width: 15px; height: 15px; flex: none; accent-color: var(--blue); cursor: pointer; }
+  .conn-option input[type="text"] { flex: 1; min-height: 30px; font-size: var(--fs-ctl); }
+  .conn-safety {
+    display: grid; grid-template-columns: 15px 1fr; gap: 2px 10px; align-items: start; padding: 10px 12px;
+    border: 1px solid color-mix(in srgb, var(--yellow) 45%, var(--border)); border-radius: 6px;
+    background: color-mix(in srgb, var(--yellow) 7%, var(--surface));
+  }
+  .conn-safety input[type="checkbox"] { margin-top: 2px; accent-color: var(--yellow); }
+  .conn-safety label { font-size: var(--fs-body); font-weight: 600; color: var(--text); cursor: pointer; }
+  .conn-safety small { grid-column: 2; color: var(--text-muted); font-size: var(--fs-ctl); line-height: 1.5; }
+
+  /* ── Adapt to the pane, not the window: split view halves the width ── */
+  .editor-toolbar, .results-bar { container-type: inline-size; }
+  .panel-header, .editor-toolbar, .results-bar { flex-wrap: wrap; row-gap: 6px; }
+  @container (max-width: 880px) {
+    .editor-toolbar .history-btn > span, .editor-toolbar .btn-quiet > span { display: none; }
+    .editor-toolbar .history-btn { padding: 0 8px; }
+    .editor-toolbar .btn-quiet { min-width: var(--ctl-h); padding: 0 6px; justify-content: center; }
+    .tb-sep { margin: 0 4px; }
+    .export-chart > span, .cell-preview { display: none; }
+  }
+  @container (max-width: 760px) {
+    .panel-header .pool-status, .panel-header .recent-dbs { display: none; }
+    #pgDisconnectBtn > span { display: none; }
+    #pgDisconnectBtn .ico { margin: 0; }
+    .panel-header > .pg-db-select { min-width: 140px; }
+  }
+  @container (max-width: 720px) {
+    .results-bar .exec-time { display: none; }
+  }
+  @container (max-width: 640px) {
+    .results-bar .export-group[aria-label="JSON"] { display: none; }
+    .results-bar .find-in-results input { width: 140px; }
+  }
+  @container (max-width: 520px) {
+    .run-btn kbd { display: none; }
+    .tb-sep { display: none; }
+  }
+  @container (max-width: 440px) {
+    .export-label { display: none; }
+    .editor-toolbar .run-badge { font-size: 0; gap: 0; padding: 0 8px; }
+  }
+
+  /* New-pane engine picker fits the full word "PostgreSQL" */
+  .dynamic-pane-connect-row { grid-template-columns: 116px minmax(0, 1fr) auto; }
+  /* the target line repeats the health status, so the title row doesn't need it */
+  .dynamic-pane-actions .health-dot { display: none; }
+  .dynamic-panel .srv-type-select { width: 116px; }
+
+  /* ── Keyboard focus: clear but not shouting ── */
+  button:focus-visible, input:focus-visible, select:focus-visible, a:focus-visible, [role="menuitem"]:focus-visible,
+  [role="tab"]:focus-visible, [role="treeitem"]:focus-visible, [role="separator"]:focus-visible, .table-actions:focus-visible {
+    outline: 2px solid var(--blue); outline-offset: 1px; box-shadow: none;
+  }
+  .table-actions:focus-visible { opacity: 1; }
+  .th-filter:focus { border-color: var(--blue); background-color: var(--bg); box-shadow: var(--ring); }
+
+  /* ── Full-window results ── */
+  .export-full.visible { display: inline-grid; place-items: center; width: 30px; height: var(--ctl-h); padding: 0; }
+  .export-full .fs-ico-restore, .results-fullscreen .export-full .fs-ico-expand { display: none; }
+  .results-fullscreen .export-full .fs-ico-restore { display: inline-block; }
+  .results-fs-close { display: none; }
+  .results-fullscreen .results-fs-close { display: inline-flex; align-items: center; gap: 6px; }
+  .results-fs-close .ico { margin: 0; vertical-align: 0; }
+  .export-full:focus-visible, .results-fs-close:focus-visible { outline: 2px solid var(--blue); outline-offset: 1px; }
+  .results-area.results-fullscreen {
+    position: fixed; inset: 0; z-index: 8000; background: var(--bg); color: var(--text);
+    animation: results-fs-in .14s ease-out;
+  }
+  .results-fullscreen > .results-bar { min-height: 46px; padding-inline: 16px; box-shadow: var(--shadow-sm); }
+  .results-fullscreen .stmt-body { max-height: calc(100vh - 150px); }
+  .results-fullscreen > .results-scroll { padding: 12px 16px 0; }
+  .results-fullscreen > .results-scroll > .h-scroll-overlay { margin-inline: -16px; width: calc(100% + 32px); }
+  body.results-fs-open { overflow: hidden; }
+  .cell-ctx-menu { z-index: 9200; }
+  .cell-ctx-menu, .tab-ctx-menu { max-height: calc(100vh - 16px); overflow-y: auto; overscroll-behavior: contain; }
+  @keyframes results-fs-in { from { opacity: 0; transform: scale(.992); } }
+  @media (prefers-reduced-motion: reduce) { .results-area.results-fullscreen { animation: none; } }
+  @media (prefers-reduced-motion: reduce) { .schema-group .schema-chev::before, .schema-toggle::before { transition: none; } }
+
+  /* ════════════════════════════════════════════════════════════════════════
+     Design pass 4 — graphite workbench
+     A DBA's screen is mostly text read for long stretches, so this pass is
+     about legibility and calm, not new chrome:
+       - neutral graphite surfaces, not blue-tinted black
+       - one colour per engine that is never used for a state: SQL Server
+         stays blue, PostgreSQL moves from steel to violet so the two read
+         apart in split view. Amber / red / green stay reserved for risk and health.
+       - layers: header on the surface, object browser one step darker, the
+         editor and grid on the base colour, so the eye lands on the work
+       - type scale 12 meta / 13 controls / 14 reading, grid at 13
+       - tree rows carry object glyphs (table, view, function, procedure)
+     Later rules in the stylesheet still apply; this block only retunes them.
+     ════════════════════════════════════════════════════════════════════════ */
+  :root {
+    --bg: #0c0f14;
+    --surface: #12161d;
+    --surface2: #1a202a;
+    --surface-alt: #0f1319;
+    --border: #252d39;
+    --border-soft: rgba(37,45,57,0.7);
+    --text: #e5e9f0;
+    --text-2: #b4bdcb;
+    --text-muted: #8691a1;
+    --blue: #5aa2ff;
+    --blue-dim: rgba(90,162,255,0.14);
+    --ms-accent: #2b7fd0;
+    --pg-accent: #7d6cf0;
+    --fs-meta: 12px; --fs-ctl: 13px; --fs-body: 14px; --fs-title: 16px;
+    --ctl-h: 30px;
+    --grid-head: #151b24;
+    --zebra: rgba(255,255,255,0.018);
+    --row-hover: rgba(90,162,255,0.07);
+    --row-selected: rgba(90,162,255,0.13);
+  }
+  html[data-theme="light"] {
+    --bg: #fbfbfc;
+    --surface: #ffffff;
+    --surface2: #f0f2f5;
+    --surface-alt: #f5f6f8;
+    --border: #dce0e6;
+    --border-soft: rgba(220,224,230,0.75);
+    --text: #171b22;
+    --text-2: #3c4452;
+    --text-muted: #687282;
+    --blue: #1d6fe0;
+    --blue-dim: #e3eefc;
+    --ms-accent: #1f6fbf;
+    --pg-accent: #5b4bd6;
+    --grid-head: #f2f4f7;
+    --zebra: rgba(20,30,50,0.022);
+    --row-hover: rgba(29,111,224,0.06);
+    --row-selected: rgba(29,111,224,0.11);
+  }
+
+  /* Layers: object browser sits one step below the panel header */
+  .table-sidebar { background: var(--surface-alt); }
+  .panel-header, .connection-ledger { background: var(--surface); }
+  .connection-ledger:has(.ledger-safe) { background: color-mix(in srgb, var(--yellow) 8%, var(--surface)); }
+  .connection-ledger:has(.ledger-prod) { background: color-mix(in srgb, var(--red) 12%, var(--surface)); }
+  .editor-toolbar, .results-bar { background: var(--surface); }
+  .results-bar { border-top: 1px solid var(--border-soft); }
+  .editor-divider { background: var(--surface); }
+
+  /* Object browser: calmer rows, glyph per object kind */
+  .table-item { min-height: 26px; font-size: var(--fs-ctl); }
+  .table-item .ti-ico { color: var(--text-muted); }
+  .table-item.active .ti-ico { color: var(--blue); }
+  .schema-group { font-size: var(--fs-ctl); }
+  .table-row-count, .table-col-count { color: var(--text-muted); }
+
+  /* Result grid: 13px numbers and words read faster than 14px in a dense grid */
+  table.result-table { font-size: var(--fs-ctl); }
+  table.result-table td { padding: 5px 12px; }
+
+  /* Menus and popovers share one radius */
+  .app-menu, .cell-ctx-menu, .tab-ctx-menu, .history-popover, .snippets-popover { border-radius: 10px; }
+
+  /* Header shows the pool count as quiet text, not a warning */
+  #headerPgClients { color: var(--text-muted); }
+  #headerPgClients:hover { color: var(--text); }
+
+  /* ════════════════════════════════════════════════════════════════════════
+     Full-window query editor
+     The pane's live .editor-area (tabs, toolbar, editor, splitter, results)
+     becomes a fixed workspace. A slim header repeats the target line, because
+     the panel header and its risk spine are covered while this is open.
+     ════════════════════════════════════════════════════════════════════════ */
+  .editor-toolbar .history-btn.editor-full-btn { display: inline-grid; place-items: center; flex: none; width: 30px; padding: 0; margin-left: 2px; }
+  .editor-full-btn .ico { margin: 0; vertical-align: 0; }
+  .editor-full-btn .fs-ico-restore, .editor-fullscreen .editor-full-btn .fs-ico-expand { display: none; }
+  .editor-fullscreen .editor-full-btn .fs-ico-restore { display: inline-block; }
+  .editor-full-btn[aria-pressed="true"] { background: var(--surface2); color: var(--text); }
+
+  .editor-fs-head { display: none; }
+  .editor-area.editor-fullscreen {
+    --efs-head-h: 40px;
+    position: fixed; inset: 0; z-index: 8000; background: var(--bg); color: var(--text);
+    animation: editor-fs-in .14s ease-out;
+  }
+  .editor-fullscreen > .editor-fs-head {
+    display: flex; align-items: center; gap: 12px; flex: none; position: relative;
+    min-height: var(--efs-head-h); padding: 0 12px 0 20px;
+    background: var(--surface-alt); border-bottom: 1px solid var(--border);
+    color: var(--text-muted); font-size: var(--fs-ctl);
+  }
+  .editor-fullscreen > .editor-fs-head::before { content: ''; position: absolute; inset: 0 auto 0 0; width: 4px; background: var(--spine); }
+  .panel:has(> .connection-ledger .ledger-safe) .editor-fullscreen > .editor-fs-head { background: color-mix(in srgb, var(--yellow) 8%, var(--surface-alt)); }
+  .panel:has(> .connection-ledger .ledger-prod) .editor-fullscreen > .editor-fs-head { background: color-mix(in srgb, var(--red) 12%, var(--surface-alt)); }
+  .panel:has(> .connection-ledger .ledger-prod) .editor-fullscreen > .editor-fs-head::before { width: 6px; background: var(--hazard); }
+
+  .efs-target { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: 10px; overflow: hidden; }
+  .efs-conn { display: inline-flex; align-items: center; gap: 8px; min-width: 0; color: var(--text-2); }
+  .efs-db { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); font-size: var(--fs-body); font-weight: 650; }
+  .efs-db::before { content: '›'; margin-right: 10px; color: var(--text-muted); font-weight: 400; }
+  .efs-health { flex: none; display: inline-flex; align-items: center; gap: 6px; font-size: var(--fs-meta); font-variant-numeric: tabular-nums; }
+  .efs-health::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: var(--text-muted); }
+  .efs-health[data-state="ok"]::before { background: var(--green); }
+  .efs-health[data-state="slow"]::before { background: var(--yellow); }
+  .efs-health[data-state="down"]::before { background: var(--red); }
+  .efs-health[data-state="down"] { color: var(--red); }
+  .efs-writable { flex: none; font-size: var(--fs-meta); font-weight: 500; }
+  .panel:has(> .connection-ledger .ledger-prod) .editor-fullscreen .efs-writable { padding: 0 8px; height: 20px; line-height: 20px; border-radius: 4px; color: var(--red); font-weight: 650; box-shadow: inset 0 0 0 1px var(--red); }
+
+  .efs-hint { flex: none; font-size: var(--fs-meta); color: var(--text-muted); white-space: nowrap; }
+  .efs-hint kbd {
+    display: inline-block; margin-right: 4px; padding: 0 5px; border-radius: 4px; background: var(--surface2);
+    box-shadow: inset 0 0 0 1px var(--border); font: inherit; font-size: var(--fs-meta); line-height: 16px;
+  }
+  .efs-close { flex: none; display: inline-flex; align-items: center; gap: 6px; }
+  .efs-close .ico { margin: 0; vertical-align: 0; }
+
+  .editor-fullscreen > .tab-bar { padding-inline: 12px; }
+  .editor-fullscreen .editor-toolbar { padding-inline: 12px; }
+  .editor-fullscreen .cm-editor-wrap { flex: 0 1 auto; }
+  .editor-fullscreen .cm-editor-wrap .CodeMirror { font-size: 14px; line-height: 1.6; }
+  .editor-fullscreen > .history-popover, .editor-fullscreen > .snippets-popover { top: calc(var(--efs-head-h) + 32px); }
+  body.editor-fs-open { overflow: hidden; }
+  @media (max-width: 720px) { .efs-hint { display: none; } }
+  @keyframes editor-fs-in { from { opacity: 0; } }
+  @media (prefers-reduced-motion: reduce) { .editor-area.editor-fullscreen { animation: none; } }
 </style>
 </head>
 <body>
@@ -1777,8 +2452,8 @@ table.result-table th { position: relative; overflow: visible; }
 
 <!-- ── Header ─────────────────────────────────────────────── -->
 <header id="appHeader">
+  <span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 16 16"><ellipse cx="8" cy="4" rx="4.6" ry="1.9"/><path d="M3.4 4v8c0 1 2 1.9 4.6 1.9s4.6-.9 4.6-1.9V4M3.4 8c0 1 2 1.9 4.6 1.9s4.6-.9 4.6-1.9"/></svg></span>
   <h1>SQL Management</h1>
-  <span class="subtitle">SQL Management</span>
   <span class="subtitle" id="appVersion" title="Deployed version" style="opacity:.55"></span>
   <div class="mode-selector" role="group" aria-label="Connection view">
     <button class="mode-btn active" id="modeMsBtn" onclick="setMode('ms')" aria-pressed="true">SQL Server</button>
@@ -1789,18 +2464,22 @@ table.result-table th { position: relative; overflow: visible; }
        stays visible in every view. Clicking it opens pg_stat_activity. -->
   <span class="pool-status" id="headerPgClients" onclick="toggleClientsPanel()" title="PostgreSQL clients — click to view" style="cursor:pointer;margin-right:8px"></span>
   <div class="app-menu-wrap">
-    <button class="btn btn-secondary btn-sm" id="appToolsBtn" type="button" aria-haspopup="menu" aria-controls="appToolsMenu" aria-expanded="false" onclick="toggleAppMenu('appToolsMenu', this)">Tools</button>
+    <button class="btn btn-secondary btn-sm" id="appToolsBtn" type="button" aria-haspopup="menu" aria-controls="appToolsMenu" aria-expanded="false" onclick="toggleAppMenu('appToolsMenu', this)">Tools<svg class="ico ico-chev" viewBox="0 0 16 16" aria-hidden="true"><path d="m4.5 6.5 3.5 3.5 3.5-3.5"/></svg></button>
     <div class="app-menu" id="appToolsMenu" role="menu" hidden>
-      <button type="button" role="menuitem" onclick="openDecompressTool()">Decompress</button>
-      <button type="button" role="menuitem" onclick="openCompareTool()">Text compare</button>
-      <button type="button" role="menuitem" id="compareResultsBtn" onclick="openCompare()">Compare results</button>
-      <button type="button" role="menuitem" onclick="openSavedQueries()">Query Library</button>
-      <button type="button" role="menuitem" onclick="exportWorkspace()">Export workspace</button>
-      <button type="button" role="menuitem" onclick="document.getElementById('workspaceImportInput').click()">Import workspace</button>
-      <button type="button" role="menuitem" onclick="restoreWorkspaceBackup()">Restore pre-import backup</button>
-      <span class="app-menu-note">Passwords are excluded.</span>
-      <button type="button" role="menuitem" onclick="openShortcutsHelp()">Keyboard shortcuts</button>
-      <button type="button" role="menuitem" id="themeToggleBtn" onclick="cycleTheme()">Theme</button>
+      <button type="button" role="menuitem" data-ico="admin" onclick="MsAdmin.open()">SQL Server Admin</button>
+      <button type="button" role="menuitem" data-ico="admin" onclick="PgAdmin.open()">PostgreSQL Admin</button>
+      <button type="button" role="menuitem" data-ico="decompress" onclick="openDecompressTool()">Decompress</button>
+      <button type="button" role="menuitem" data-ico="textdiff" onclick="openCompareTool()">Text compare</button>
+      <button type="button" role="menuitem" data-ico="compare" id="compareResultsBtn" onclick="openCompare()">Compare results</button>
+      <button type="button" role="menuitem" data-ico="library" onclick="openSavedQueries()">Query library</button>
+      <hr class="app-menu-sep" role="separator">
+      <button type="button" role="menuitem" data-ico="export" onclick="exportWorkspace()">Export workspace</button>
+      <button type="button" role="menuitem" data-ico="import" onclick="document.getElementById('workspaceImportInput').click()">Import workspace</button>
+      <button type="button" role="menuitem" data-ico="restore" onclick="restoreWorkspaceBackup()">Restore pre-import backup</button>
+      <span class="app-menu-note">Backups never include passwords.</span>
+      <hr class="app-menu-sep" role="separator">
+      <button type="button" role="menuitem" data-ico="keys" onclick="openShortcutsHelp()">Keyboard shortcuts</button>
+      <button type="button" role="menuitem" data-ico="theme-system" id="themeToggleBtn" onclick="cycleTheme()">Theme</button>
     </div>
     <input id="workspaceImportInput" type="file" accept="application/json,.json" hidden onchange="previewWorkspaceImport(this.files[0])">
   </div>
@@ -1820,9 +2499,9 @@ table.result-table th { position: relative; overflow: visible; }
             <button id="cgQ"    class="clients-tab"        onclick="setClientsView('query')">Query</button>
           </div>
           <div style="flex:1"></div>
-          <button class="btn btn-secondary btn-sm" id="killIdleBtn" onclick="killIdlePg()" title="Terminate all idle server connections">☠ Kill idle</button>
-          <button class="btn btn-danger btn-sm" id="killAllBtn" onclick="killAllPg()" title="Terminate ALL server connections except this one">☠ Kill all</button>
-          <button class="btn btn-danger btn-sm" onclick="disconnectPg()" title="Release this app's local pool">⏏ Disconnect</button>
+          <button class="btn btn-secondary btn-sm" id="killIdleBtn" onclick="killIdlePg()" title="Terminate all idle server connections"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="5.6"/><path d="M5.4 8.2 7.9 10.6M10.6 8.2 8.1 10.6"/></svg>Kill idle</button>
+          <button class="btn btn-danger btn-sm" id="killAllBtn" onclick="killAllPg()" title="Terminate ALL server connections except this one"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="5.6"/><path d="M5.4 8.2 7.9 10.6M10.6 8.2 8.1 10.6"/></svg>Kill all</button>
+          <button class="btn btn-danger btn-sm" onclick="disconnectPg()" title="Release this app's local pool"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.2v5.4"/><path d="M4.9 4.4a4.7 4.7 0 1 0 6.2 0"/></svg>Disconnect</button>
           <button class="btn btn-secondary btn-sm" id="clientsExpandBtn" aria-label="Expand connected clients" onclick="toggleClientsExpand()" title="Expand">⤢</button>
           <button class="btn btn-secondary btn-sm" aria-label="Close connected clients" onclick="toggleClientsPanel()">✕</button>
         </div>
@@ -1841,17 +2520,18 @@ table.result-table th { position: relative; overflow: visible; }
         <select class="pg-db-select" id="msDbSelect" onchange="onMsDbChange(this.value)">
           <option value="">Loading databases…</option>
         </select>
+        <button type="button" class="btn btn-secondary btn-sm" id="msDbMenuBtn" aria-label="Database actions" aria-haspopup="menu" title="Database actions" onclick="showDatabaseActions(event,'ms')">⋯</button>
         <div class="recent-dbs" id="msRecentDbs"></div>
-        <button class="btn btn-secondary btn-sm" aria-label="SQL Server connection settings" onclick="openPanelConnModal('ms')" title="Connection settings">⚙</button>
+        <button class="btn btn-secondary btn-sm" aria-label="SQL Server connection settings" onclick="openPanelConnModal('ms')" title="Connection settings"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="2.1"/><path d="M8 1.9v1.7M8 12.4v1.7M1.9 8h1.7M12.4 8h1.7M3.7 3.7l1.2 1.2M11.1 11.1l1.2 1.2M3.7 12.3l1.2-1.2M11.1 4.9l1.2-1.2"/></svg></button>
         <span class="health-dot" id="msHealth" title="Connection health">—</span>
         <span class="pool-status" id="msPoolStatus"></span>
-        <button class="btn btn-secondary btn-sm" aria-label="Toggle SQL Server table browser" onclick="toggleSidebar('ms')" title="Toggle table browser">⊞</button>
+        <button class="btn btn-secondary btn-sm" aria-label="Toggle SQL Server table browser" onclick="toggleSidebar('ms')" title="Toggle table browser"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><rect x="2.4" y="2.8" width="11.2" height="10.4" rx="1.8"/><path d="M6.2 2.8v10.4"/></svg></button>
       </div>
       <div class="connection-ledger" id="msLedger" aria-live="polite">
-        <span class="ledger-badge" id="msLedgerEnv">STANDARD</span>
+        <span class="ledger-badge" id="msLedgerEnv">Standard</span>
         <span id="msLedgerConnection">Not connected</span>
         <span id="msLedgerDatabase">No database</span>
-        <span class="ledger-badge" id="msLedgerSafety">WRITABLE</span>
+        <span class="ledger-badge" id="msLedgerSafety">Writable</span>
         <span id="msLedgerHealth">Not checked</span>
       </div>
       <div class="panel-body">
@@ -1862,7 +2542,7 @@ table.result-table th { position: relative; overflow: visible; }
               <button class="search-clear" type="button" aria-label="Clear table search" title="Clear" onclick="clearTableSearch('ms')">×</button>
             </div>
             <div style="display:flex;gap:4px;margin-top:4px">
-              <button class="history-btn" style="font-size:10px;padding:2px 6px;flex:1" onclick="loadRowCounts('ms')" title="Fetch row counts for all tables"># Counts</button>
+              <button class="history-btn counts-btn" onclick="loadRowCounts('ms')" title="Fetch row counts for all tables"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M5.6 2.8 4.6 13.2M11.4 2.8l-1 10.4M3 6h10.2M2.8 10h10.2"/></svg><span>Row counts</span></button>
             </div>
           </div>
         <div class="table-list" id="msTableList" role="tree" aria-label="SQL Server objects">
@@ -1871,19 +2551,24 @@ table.result-table th { position: relative; overflow: visible; }
         </div>
         <div class="sidebar-resize" id="msSidebarResize" role="separator" aria-orientation="vertical" aria-label="Resize SQL Server table browser" aria-valuemin="120" aria-valuemax="500" aria-valuenow="240" tabindex="0" onkeydown="resizeByKeyboard(event,this)" title="Drag to resize sidebar"></div>
         <div class="editor-area">
+          <div class="editor-fs-head"><span class="efs-target" aria-live="polite"></span><span class="efs-hint"><kbd>Esc</kbd>to exit</span><button type="button" class="btn btn-secondary btn-sm efs-close" id="msEditorFullCloseBtn" onclick="closeEditorFullscreen()" title="Exit full window (Esc)"><svg class="ico fs-ico-restore" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.8 6h2.4A.8.8 0 0 0 6 5.2V2.8M13.2 6h-2.4a.8.8 0 0 1-.8-.8V2.8M2.8 10h2.4a.8.8 0 0 1 .8.8v2.4M13.2 10h-2.4a.8.8 0 0 0-.8.8v2.4"/></svg><span>Exit full window</span></button></div>
           <div class="tab-bar" id="msTabBar" role="tablist" aria-label="SQL Server query tabs"></div>
           <div class="editor-wrapper">
             <div class="editor-toolbar">
+              <button class="btn btn-primary btn-sm run-btn" onclick="executeMs()" id="msExecBtn" title="Run query (Ctrl+Enter)"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 3.2v9.6L12.6 8z" fill="currentColor" stroke="none"/></svg><span>Run</span><kbd>Ctrl&nbsp;&crarr;</kbd></button>
+              <button class="btn btn-danger btn-sm" onclick="cancelMs()" id="msCancelBtn" style="display:none" title="Cancel running query"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><rect x="4" y="4" width="8" height="8" rx="1.5" fill="currentColor" stroke="none"/></svg><span>Cancel</span></button>
+              <i class="tb-sep" aria-hidden="true"></i>
+              <button class="history-btn" onclick="toggleHistory('ms', event)" title="Query history"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="5.6"/><path d="M8 4.9V8l2.1 1.4"/></svg><span>History</span></button>
+              <button class="history-btn" onclick="toggleSnippets('ms', event)" title="SQL Snippets"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M6.2 2.8c-1.5 0-1.7.9-1.7 2.2v1.2c0 .9-.5 1.5-1.5 1.8 1 .3 1.5.9 1.5 1.8V11c0 1.3.2 2.2 1.7 2.2M9.8 2.8c1.5 0 1.7.9 1.7 2.2v1.2c0 .9.5 1.5 1.5 1.8-1 .3-1.5.9-1.5 1.8V11c0 1.3-.2 2.2-1.7 2.2"/></svg><span>Snippets</span></button>
+              <i class="tb-sep" aria-hidden="true"></i>
+              <button class="history-btn" onclick="formatSql('ms')" title="Format SQL (Shift+Ctrl+F)"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 4h11M2.5 8h7M2.5 12h9"/></svg><span>Format</span></button>
+              <label class="history-btn" style="cursor:pointer" title="Open .sql file"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 4.6A1.6 1.6 0 0 1 3.6 3h2.7l1.4 1.6h4.7A1.6 1.6 0 0 1 14 6.2v5.2a1.6 1.6 0 0 1-1.6 1.6H3.6A1.6 1.6 0 0 1 2 11.4z"/></svg><span>Open</span><input type="file" accept=".sql,.txt" style="display:none" onchange="openSqlFile('ms',this)"></label>
+              <button class="history-btn" onclick="saveSqlFile('ms')" title="Download .sql"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.6v7.2M5.2 7.2 8 10l2.8-2.8M3 13h10"/></svg><span>Save .sql</span></button>
+              <button class="history-btn" onclick="explainSide('ms')" title="Query plan — estimated plan (SQL Server) / EXPLAIN (PostgreSQL)"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.2"/><path d="m10.2 10.2 3.3 3.3"/></svg><span>Explain</span></button>
+              <i class="tb-spacer" aria-hidden="true"></i>
               <span id="msRunBadge" class="run-badge"></span>
-              <button class="history-btn" onclick="toggleHistory('ms', event)" title="Query history">🕒 History</button>
-              <button class="history-btn" onclick="toggleSnippets('ms', event)" title="SQL Snippets">✂ Snippets</button>
-              <button class="history-btn" onclick="formatSql('ms')" title="Format SQL (Shift+Ctrl+F)">⌘ Format</button>
-              <button class="history-btn" onclick="saveSqlFile('ms')" title="Download .sql">Download .sql</button>
-              <label class="history-btn" style="cursor:pointer" title="Open .sql file">📂 Open<input type="file" accept=".sql,.txt" style="display:none" onchange="openSqlFile('ms',this)"></label>
-              <button class="history-btn" onclick="explainSide('ms')" title="Query plan — estimated plan (SQL Server) / EXPLAIN (PostgreSQL)">🔎 Explain</button>
-              <button class="btn btn-primary btn-sm" onclick="executeMs()" id="msExecBtn" title="Run query (Ctrl+Enter)">▶ Run</button>
-              <button class="btn btn-danger btn-sm" onclick="cancelMs()" id="msCancelBtn" style="display:none" title="Cancel running query">■ Cancel</button>
-              <button class="btn btn-danger btn-sm" onclick="clearMs()">✕ Clear</button>
+              <button class="btn btn-danger btn-sm btn-quiet" onclick="clearMs()" title="Clear the editor"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="m4.2 4.2 7.6 7.6M11.8 4.2l-7.6 7.6"/></svg><span>Clear</span></button>
+              <button class="history-btn editor-full-btn" id="msEditorFullBtn" type="button" aria-label="Edit query full window" aria-pressed="false" title="Edit query full window" onclick="toggleEditorFullscreen('ms',this)"><svg class="ico fs-ico-expand" viewBox="0 0 16 16" aria-hidden="true"><path d="M6 2.8H3.6a.8.8 0 0 0-.8.8V6M10 2.8h2.4a.8.8 0 0 1 .8.8V6M6 13.2H3.6a.8.8 0 0 1-.8-.8V10M10 13.2h2.4a.8.8 0 0 0 .8-.8V10"/></svg><svg class="ico fs-ico-restore" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.8 6h2.4A.8.8 0 0 0 6 5.2V2.8M13.2 6h-2.4a.8.8 0 0 1-.8-.8V2.8M2.8 10h2.4a.8.8 0 0 1 .8.8v2.4M13.2 10h-2.4a.8.8 0 0 0-.8.8v2.4"/></svg></button>
             </div>
           </div>
           <div class="cm-editor-wrap" id="msSqlEditor"></div>
@@ -1903,19 +2588,17 @@ table.result-table th { position: relative; overflow: visible; }
               <span class="exec-time" id="msExecTime"></span>
               <div class="find-in-results">
                 <div class="find-wrap">
-                  <input type="text" id="msFindInput" placeholder="🔍 find in results…" oninput="scheduleGlobalFilter('ms',this.value)" title="Search across all columns">
+                  <input type="text" id="msFindInput" placeholder="Find in results…" oninput="scheduleGlobalFilter('ms',this.value)" title="Search across all columns">
                   <button class="find-clear" type="button" aria-label="Clear result filter" onclick="clearGlobalFilter('ms')" title="Clear">×</button>
                 </div>
               </div>
               <span class="cell-preview" id="msCellPreview" title="Click a cell to preview its value"></span>
-              <button class="export-btn" id="msCopyBtn" onclick="copyCSV('ms')" title="Copy as CSV">⎘ CSV</button>
-              <button class="export-btn" id="msDownloadBtn" onclick="downloadCSV('ms')" title="Download CSV">↓ CSV</button>
-              <button class="export-btn" id="msCopyJsonBtn" onclick="copyJSON('ms')" title="Copy as JSON">⎘ JSON</button>
-              <button class="export-btn" id="msDownloadJsonBtn" onclick="downloadJSON('ms')" title="Download JSON">↓ JSON</button>
-              <button class="export-btn" id="msChartBtn" onclick="openChart('ms')" title="Chart these results">📊 Chart</button><button class="export-btn" type="button" aria-label="Result actions" onclick="showResultActions(event,'ms')">⋯</button>
+              <span class="export-group" role="group" aria-label="CSV"><span class="export-label">CSV</span><button class="export-btn" id="msCopyBtn" onclick="copyCSV('ms')" title="Copy as CSV" aria-label="Copy as CSV"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><rect x="5.4" y="5.4" width="7.6" height="7.6" rx="1.6"/><path d="M10.6 5.4V4.2A1.6 1.6 0 0 0 9 2.6H4.2A1.6 1.6 0 0 0 2.6 4.2V9A1.6 1.6 0 0 0 4.2 10.6h1.2"/></svg></button><button class="export-btn" id="msDownloadBtn" onclick="downloadCSV('ms')" title="Download CSV" aria-label="Download CSV"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.6v7.2M5.2 7.2 8 10l2.8-2.8M3 13h10"/></svg></button></span>
+              <span class="export-group" role="group" aria-label="JSON"><span class="export-label">JSON</span><button class="export-btn" id="msCopyJsonBtn" onclick="copyJSON('ms')" title="Copy as JSON" aria-label="Copy as JSON"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><rect x="5.4" y="5.4" width="7.6" height="7.6" rx="1.6"/><path d="M10.6 5.4V4.2A1.6 1.6 0 0 0 9 2.6H4.2A1.6 1.6 0 0 0 2.6 4.2V9A1.6 1.6 0 0 0 4.2 10.6h1.2"/></svg></button><button class="export-btn" id="msDownloadJsonBtn" onclick="downloadJSON('ms')" title="Download JSON" aria-label="Download JSON"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.6v7.2M5.2 7.2 8 10l2.8-2.8M3 13h10"/></svg></button></span>
+              <button class="export-btn export-chart" id="msChartBtn" onclick="openChart('ms')" title="Chart these results"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 13V8.5M8 13V3.5M12.5 13V6.5"/></svg><span>Chart</span></button><button class="export-btn export-more" id="msMoreBtn" type="button" aria-label="Result actions" title="More result actions" onclick="showResultActions(event,'ms')"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><circle cx="3.6" cy="8" r="1" fill="currentColor" stroke="none"/><circle cx="8" cy="8" r="1" fill="currentColor" stroke="none"/><circle cx="12.4" cy="8" r="1" fill="currentColor" stroke="none"/></svg></button><button class="export-btn export-full" id="msFullBtn" type="button" aria-label="View results full window" title="View results full window" onclick="toggleResultsFullscreen('ms',this)"><svg class="ico fs-ico-expand" viewBox="0 0 16 16" aria-hidden="true"><path d="M6 2.8H3.6a.8.8 0 0 0-.8.8V6M10 2.8h2.4a.8.8 0 0 1 .8.8V6M6 13.2H3.6a.8.8 0 0 1-.8-.8V10M10 13.2h2.4a.8.8 0 0 0 .8-.8V10"/></svg><svg class="ico fs-ico-restore" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.8 6h2.4A.8.8 0 0 0 6 5.2V2.8M13.2 6h-2.4a.8.8 0 0 1-.8-.8V2.8M2.8 10h2.4a.8.8 0 0 1 .8.8v2.4M13.2 10h-2.4a.8.8 0 0 0-.8.8v2.4"/></svg></button><button class="export-btn results-fs-close" id="msFullCloseBtn" type="button" aria-label="Close full window results" title="Close full window (Esc)" onclick="closeResultsFullscreen()"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="m4.2 4.2 7.6 7.6M11.8 4.2l-7.6 7.6"/></svg><span>Close</span></button>
             </div>
             <div class="results-scroll" id="msResults" role="tabpanel">
-              <div class="empty-state">Run a query to see results</div>
+              <div class="empty-state"><svg class="empty-ico" viewBox="0 0 48 48" aria-hidden="true"><rect x="7" y="9" width="34" height="30" rx="4"/><path d="M7 17h34M17 17v22M7 25h34"/></svg><strong>No results yet</strong><span>Press <kbd>Ctrl</kbd> <kbd>Enter</kbd> to run the query above, or pick a table on the left to preview its rows.</span></div>
             </div>
           </div>
         </div>
@@ -1933,18 +2616,19 @@ table.result-table th { position: relative; overflow: visible; }
         <select class="pg-db-select" id="pgDbSelect" onchange="onPgDbChange(this.value)">
           <option value="">Loading databases…</option>
         </select>
+        <button type="button" class="btn btn-secondary btn-sm" id="pgDbMenuBtn" aria-label="Database actions" aria-haspopup="menu" title="Database actions" onclick="showDatabaseActions(event,'pg')">⋯</button>
         <div class="recent-dbs" id="pgRecentDbs"></div>
-        <button class="btn btn-secondary btn-sm" aria-label="PostgreSQL connection settings" onclick="openPanelConnModal('pg')" title="Connection settings">⚙</button>
+        <button class="btn btn-secondary btn-sm" aria-label="PostgreSQL connection settings" onclick="openPanelConnModal('pg')" title="Connection settings"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="2.1"/><path d="M8 1.9v1.7M8 12.4v1.7M1.9 8h1.7M12.4 8h1.7M3.7 3.7l1.2 1.2M11.1 11.1l1.2 1.2M3.7 12.3l1.2-1.2M11.1 4.9l1.2-1.2"/></svg></button>
         <span class="health-dot" id="pgHealth" title="Connection health">—</span>
         <span class="pool-status" id="pgPoolStatus" onclick="toggleClientsPanel()" title="Click to view connected clients" style="cursor:pointer"></span>
-        <button class="btn btn-danger btn-sm" id="pgDisconnectBtn" onclick="disconnectPg()" title="Release pool" style="display:none">⏏ Disconnect</button>
-        <button class="btn btn-secondary btn-sm" aria-label="Toggle PostgreSQL table browser" onclick="toggleSidebar('pg')" title="Toggle table browser">⊞</button>
+        <button class="btn btn-danger btn-sm" id="pgDisconnectBtn" onclick="disconnectPg()" title="Release pool" style="display:none"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.2v5.4"/><path d="M4.9 4.4a4.7 4.7 0 1 0 6.2 0"/></svg><span>Disconnect</span></button>
+        <button class="btn btn-secondary btn-sm" aria-label="Toggle PostgreSQL table browser" onclick="toggleSidebar('pg')" title="Toggle table browser"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><rect x="2.4" y="2.8" width="11.2" height="10.4" rx="1.8"/><path d="M6.2 2.8v10.4"/></svg></button>
       </div>
       <div class="connection-ledger" id="pgLedger" aria-live="polite">
-        <span class="ledger-badge" id="pgLedgerEnv">STANDARD</span>
+        <span class="ledger-badge" id="pgLedgerEnv">Standard</span>
         <span id="pgLedgerConnection">Not connected</span>
         <span id="pgLedgerDatabase">No database</span>
-        <span class="ledger-badge" id="pgLedgerSafety">WRITABLE</span>
+        <span class="ledger-badge" id="pgLedgerSafety">Writable</span>
         <span id="pgLedgerHealth">Not checked</span>
       </div>
       <div class="panel-body">
@@ -1955,7 +2639,7 @@ table.result-table th { position: relative; overflow: visible; }
               <button class="search-clear" type="button" aria-label="Clear table search" title="Clear" onclick="clearTableSearch('pg')">×</button>
             </div>
             <div style="display:flex;gap:4px;margin-top:4px">
-              <button class="history-btn" style="font-size:10px;padding:2px 6px;flex:1" onclick="loadRowCounts('pg')" title="Fetch row counts for all tables"># Counts</button>
+              <button class="history-btn counts-btn" onclick="loadRowCounts('pg')" title="Fetch row counts for all tables"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M5.6 2.8 4.6 13.2M11.4 2.8l-1 10.4M3 6h10.2M2.8 10h10.2"/></svg><span>Row counts</span></button>
             </div>
           </div>
         <div class="table-list" id="pgTableList" role="tree" aria-label="PostgreSQL objects">
@@ -1964,19 +2648,24 @@ table.result-table th { position: relative; overflow: visible; }
         </div>
         <div class="sidebar-resize" id="pgSidebarResize" role="separator" aria-orientation="vertical" aria-label="Resize PostgreSQL table browser" aria-valuemin="120" aria-valuemax="500" aria-valuenow="240" tabindex="0" onkeydown="resizeByKeyboard(event,this)" title="Drag to resize sidebar"></div>
         <div class="editor-area">
+          <div class="editor-fs-head"><span class="efs-target" aria-live="polite"></span><span class="efs-hint"><kbd>Esc</kbd>to exit</span><button type="button" class="btn btn-secondary btn-sm efs-close" id="pgEditorFullCloseBtn" onclick="closeEditorFullscreen()" title="Exit full window (Esc)"><svg class="ico fs-ico-restore" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.8 6h2.4A.8.8 0 0 0 6 5.2V2.8M13.2 6h-2.4a.8.8 0 0 1-.8-.8V2.8M2.8 10h2.4a.8.8 0 0 1 .8.8v2.4M13.2 10h-2.4a.8.8 0 0 0-.8.8v2.4"/></svg><span>Exit full window</span></button></div>
           <div class="tab-bar" id="pgTabBar" role="tablist" aria-label="PostgreSQL query tabs"></div>
           <div class="editor-wrapper">
             <div class="editor-toolbar">
+              <button class="btn btn-primary btn-sm run-btn" onclick="executePg()" id="pgExecBtn" title="Run query (Ctrl+Enter)"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 3.2v9.6L12.6 8z" fill="currentColor" stroke="none"/></svg><span>Run</span><kbd>Ctrl&nbsp;&crarr;</kbd></button>
+              <button class="btn btn-danger btn-sm" onclick="cancelPg()" id="pgCancelBtn" style="display:none" title="Cancel running query"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><rect x="4" y="4" width="8" height="8" rx="1.5" fill="currentColor" stroke="none"/></svg><span>Cancel</span></button>
+              <i class="tb-sep" aria-hidden="true"></i>
+              <button class="history-btn" onclick="toggleHistory('pg', event)" title="Query history"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="5.6"/><path d="M8 4.9V8l2.1 1.4"/></svg><span>History</span></button>
+              <button class="history-btn" onclick="toggleSnippets('pg', event)" title="SQL Snippets"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M6.2 2.8c-1.5 0-1.7.9-1.7 2.2v1.2c0 .9-.5 1.5-1.5 1.8 1 .3 1.5.9 1.5 1.8V11c0 1.3.2 2.2 1.7 2.2M9.8 2.8c1.5 0 1.7.9 1.7 2.2v1.2c0 .9.5 1.5 1.5 1.8-1 .3-1.5.9-1.5 1.8V11c0 1.3-.2 2.2-1.7 2.2"/></svg><span>Snippets</span></button>
+              <i class="tb-sep" aria-hidden="true"></i>
+              <button class="history-btn" onclick="formatSql('pg')" title="Format SQL (Shift+Ctrl+F)"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 4h11M2.5 8h7M2.5 12h9"/></svg><span>Format</span></button>
+              <label class="history-btn" style="cursor:pointer" title="Open .sql file"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 4.6A1.6 1.6 0 0 1 3.6 3h2.7l1.4 1.6h4.7A1.6 1.6 0 0 1 14 6.2v5.2a1.6 1.6 0 0 1-1.6 1.6H3.6A1.6 1.6 0 0 1 2 11.4z"/></svg><span>Open</span><input type="file" accept=".sql,.txt" style="display:none" onchange="openSqlFile('pg',this)"></label>
+              <button class="history-btn" onclick="saveSqlFile('pg')" title="Download .sql"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.6v7.2M5.2 7.2 8 10l2.8-2.8M3 13h10"/></svg><span>Save .sql</span></button>
+              <button class="history-btn" onclick="explainSide('pg')" title="Query plan — estimated plan (SQL Server) / EXPLAIN (PostgreSQL)"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.2"/><path d="m10.2 10.2 3.3 3.3"/></svg><span>Explain</span></button>
+              <i class="tb-spacer" aria-hidden="true"></i>
               <span id="pgRunBadge" class="run-badge"></span>
-              <button class="history-btn" onclick="toggleHistory('pg', event)" title="Query history">🕒 History</button>
-              <button class="history-btn" onclick="toggleSnippets('pg', event)" title="SQL Snippets">✂ Snippets</button>
-              <button class="history-btn" onclick="formatSql('pg')" title="Format SQL (Shift+Ctrl+F)">⌘ Format</button>
-              <button class="history-btn" onclick="saveSqlFile('pg')" title="Download .sql">Download .sql</button>
-              <label class="history-btn" style="cursor:pointer" title="Open .sql file">📂 Open<input type="file" accept=".sql,.txt" style="display:none" onchange="openSqlFile('pg',this)"></label>
-              <button class="history-btn" onclick="explainSide('pg')" title="Query plan — estimated plan (SQL Server) / EXPLAIN (PostgreSQL)">🔎 Explain</button>
-              <button class="btn btn-primary btn-sm" onclick="executePg()" id="pgExecBtn" title="Run query (Ctrl+Enter)">▶ Run</button>
-              <button class="btn btn-danger btn-sm" onclick="cancelPg()" id="pgCancelBtn" style="display:none" title="Cancel running query">■ Cancel</button>
-              <button class="btn btn-danger btn-sm" onclick="clearPg()">✕ Clear</button>
+              <button class="btn btn-danger btn-sm btn-quiet" onclick="clearPg()" title="Clear the editor"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="m4.2 4.2 7.6 7.6M11.8 4.2l-7.6 7.6"/></svg><span>Clear</span></button>
+              <button class="history-btn editor-full-btn" id="pgEditorFullBtn" type="button" aria-label="Edit query full window" aria-pressed="false" title="Edit query full window" onclick="toggleEditorFullscreen('pg',this)"><svg class="ico fs-ico-expand" viewBox="0 0 16 16" aria-hidden="true"><path d="M6 2.8H3.6a.8.8 0 0 0-.8.8V6M10 2.8h2.4a.8.8 0 0 1 .8.8V6M6 13.2H3.6a.8.8 0 0 1-.8-.8V10M10 13.2h2.4a.8.8 0 0 0 .8-.8V10"/></svg><svg class="ico fs-ico-restore" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.8 6h2.4A.8.8 0 0 0 6 5.2V2.8M13.2 6h-2.4a.8.8 0 0 1-.8-.8V2.8M2.8 10h2.4a.8.8 0 0 1 .8.8v2.4M13.2 10h-2.4a.8.8 0 0 0-.8.8v2.4"/></svg></button>
             </div>
           </div>
           <div class="cm-editor-wrap" id="pgSqlEditor"></div>
@@ -1996,19 +2685,17 @@ table.result-table th { position: relative; overflow: visible; }
               <span class="exec-time" id="pgExecTime"></span>
               <div class="find-in-results">
                 <div class="find-wrap">
-                  <input type="text" id="pgFindInput" placeholder="🔍 find in results…" oninput="scheduleGlobalFilter('pg',this.value)" title="Search across all columns">
+                  <input type="text" id="pgFindInput" placeholder="Find in results…" oninput="scheduleGlobalFilter('pg',this.value)" title="Search across all columns">
                   <button class="find-clear" type="button" aria-label="Clear result filter" onclick="clearGlobalFilter('pg')" title="Clear">×</button>
                 </div>
               </div>
               <span class="cell-preview" id="pgCellPreview" title="Click a cell to preview its value"></span>
-              <button class="export-btn" id="pgCopyBtn" onclick="copyCSV('pg')" title="Copy as CSV">⎘ CSV</button>
-              <button class="export-btn" id="pgDownloadBtn" onclick="downloadCSV('pg')" title="Download CSV">↓ CSV</button>
-              <button class="export-btn" id="pgCopyJsonBtn" onclick="copyJSON('pg')" title="Copy as JSON">⎘ JSON</button>
-              <button class="export-btn" id="pgDownloadJsonBtn" onclick="downloadJSON('pg')" title="Download JSON">↓ JSON</button>
-              <button class="export-btn" id="pgChartBtn" onclick="openChart('pg')" title="Chart these results">📊 Chart</button><button class="export-btn" type="button" aria-label="Result actions" onclick="showResultActions(event,'pg')">⋯</button>
+              <span class="export-group" role="group" aria-label="CSV"><span class="export-label">CSV</span><button class="export-btn" id="pgCopyBtn" onclick="copyCSV('pg')" title="Copy as CSV" aria-label="Copy as CSV"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><rect x="5.4" y="5.4" width="7.6" height="7.6" rx="1.6"/><path d="M10.6 5.4V4.2A1.6 1.6 0 0 0 9 2.6H4.2A1.6 1.6 0 0 0 2.6 4.2V9A1.6 1.6 0 0 0 4.2 10.6h1.2"/></svg></button><button class="export-btn" id="pgDownloadBtn" onclick="downloadCSV('pg')" title="Download CSV" aria-label="Download CSV"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.6v7.2M5.2 7.2 8 10l2.8-2.8M3 13h10"/></svg></button></span>
+              <span class="export-group" role="group" aria-label="JSON"><span class="export-label">JSON</span><button class="export-btn" id="pgCopyJsonBtn" onclick="copyJSON('pg')" title="Copy as JSON" aria-label="Copy as JSON"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><rect x="5.4" y="5.4" width="7.6" height="7.6" rx="1.6"/><path d="M10.6 5.4V4.2A1.6 1.6 0 0 0 9 2.6H4.2A1.6 1.6 0 0 0 2.6 4.2V9A1.6 1.6 0 0 0 4.2 10.6h1.2"/></svg></button><button class="export-btn" id="pgDownloadJsonBtn" onclick="downloadJSON('pg')" title="Download JSON" aria-label="Download JSON"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.6v7.2M5.2 7.2 8 10l2.8-2.8M3 13h10"/></svg></button></span>
+              <button class="export-btn export-chart" id="pgChartBtn" onclick="openChart('pg')" title="Chart these results"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 13V8.5M8 13V3.5M12.5 13V6.5"/></svg><span>Chart</span></button><button class="export-btn export-more" id="pgMoreBtn" type="button" aria-label="Result actions" title="More result actions" onclick="showResultActions(event,'pg')"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><circle cx="3.6" cy="8" r="1" fill="currentColor" stroke="none"/><circle cx="8" cy="8" r="1" fill="currentColor" stroke="none"/><circle cx="12.4" cy="8" r="1" fill="currentColor" stroke="none"/></svg></button><button class="export-btn export-full" id="pgFullBtn" type="button" aria-label="View results full window" title="View results full window" onclick="toggleResultsFullscreen('pg',this)"><svg class="ico fs-ico-expand" viewBox="0 0 16 16" aria-hidden="true"><path d="M6 2.8H3.6a.8.8 0 0 0-.8.8V6M10 2.8h2.4a.8.8 0 0 1 .8.8V6M6 13.2H3.6a.8.8 0 0 1-.8-.8V10M10 13.2h2.4a.8.8 0 0 0 .8-.8V10"/></svg><svg class="ico fs-ico-restore" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.8 6h2.4A.8.8 0 0 0 6 5.2V2.8M13.2 6h-2.4a.8.8 0 0 1-.8-.8V2.8M2.8 10h2.4a.8.8 0 0 1 .8.8v2.4M13.2 10h-2.4a.8.8 0 0 0-.8.8v2.4"/></svg></button><button class="export-btn results-fs-close" id="pgFullCloseBtn" type="button" aria-label="Close full window results" title="Close full window (Esc)" onclick="closeResultsFullscreen()"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="m4.2 4.2 7.6 7.6M11.8 4.2l-7.6 7.6"/></svg><span>Close</span></button>
             </div>
             <div class="results-scroll" id="pgResults" role="tabpanel">
-              <div class="empty-state">Run a query to see results</div>
+              <div class="empty-state"><svg class="empty-ico" viewBox="0 0 48 48" aria-hidden="true"><rect x="7" y="9" width="34" height="30" rx="4"/><path d="M7 17h34M17 17v22M7 25h34"/></svg><strong>No results yet</strong><span>Press <kbd>Ctrl</kbd> <kbd>Enter</kbd> to run the query above, or pick a table on the left to preview its rows.</span></div>
             </div>
           </div>
         </div>
@@ -2040,12 +2727,12 @@ table.result-table th { position: relative; overflow: visible; }
 <div id="connModal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="connModalTitle" tabindex="-1" style="display:none" onclick="if(event.target===this)closeConnModal()">
   <div class="modal">
     <div class="modal-header">
-      <h3 id="connModalTitle">Connection Settings</h3>
+      <h3 id="connModalTitle">Connection settings</h3>
       <button class="btn btn-secondary btn-sm" aria-label="Close connection settings" onclick="closeConnModal()">✕</button>
     </div>
     <div id="connMsSect" class="modal-body" style="display:none">
       <div class="modal-field">
-        <label>Connection String</label>
+        <label>Connection string</label>
         <div style="display:flex;gap:6px">
           <input id="connMsStr" type="text" placeholder="Server=host;User Id=sa;Password=…  or  mssql://sa:pwd@host" autocomplete="off" style="flex:1" onkeydown="if(event.key==='Enter')parseConnStr('ms')">
           <button class="btn btn-secondary btn-sm" onclick="parseConnStr('ms')" style="flex-shrink:0">Parse ↓</button>
@@ -2056,19 +2743,20 @@ table.result-table th { position: relative; overflow: visible; }
       <div class="modal-field"><label>User</label><input id="connMsUser" type="text" autocomplete="off"></div>
       <div class="modal-field"><label>Password</label><input id="connMsPass" type="password" placeholder="(leave blank to keep current)"></div>
       <div class="conn-divider"></div>
-      <div class="modal-field" style="flex-direction:row;align-items:center;gap:8px">
-        <input type="checkbox" id="connMsSaveProfile" style="cursor:pointer">
-        <label for="connMsSaveProfile" style="text-transform:none;letter-spacing:0;cursor:pointer;font-size:12px">Save as profile named:</label>
-        <input id="connMsProfileName" type="text" placeholder="e.g. SIT" autocomplete="off" style="flex:1;font-size:12px;padding:4px 8px">
+      <div class="modal-field conn-option" style="flex-direction:row">
+        <input type="checkbox" id="connMsSaveProfile">
+        <label for="connMsSaveProfile">Save as profile</label>
+        <input id="connMsProfileName" type="text" placeholder="Profile name, e.g. SIT" autocomplete="off" aria-label="Profile name">
       </div>
-      <div class="modal-field" style="flex-direction:row;align-items:center;gap:8px">
-        <input type="checkbox" id="connMsReadOnly" style="cursor:pointer">
-        <label for="connMsReadOnly" style="text-transform:none;letter-spacing:0;cursor:pointer;font-size:12px">🔒 Read-only (block writes — recommended for PROD)</label>
+      <div class="conn-safety">
+        <input type="checkbox" id="connMsReadOnly" aria-describedby="connMsReadOnlyHelp">
+        <label for="connMsReadOnly">Read-only profile</label>
+        <small id="connMsReadOnlyHelp">The server rejects anything but SELECT. Recommended for production.</small>
       </div>
     </div>
     <div id="connPgSect" class="modal-body" style="display:none">
       <div class="modal-field">
-        <label>Connection String</label>
+        <label>Connection string</label>
         <div style="display:flex;gap:6px">
           <input id="connPgStr" type="text" placeholder="postgresql://user:pass@host:5432/db  or  host=… user=…" autocomplete="off" style="flex:1" onkeydown="if(event.key==='Enter')parseConnStr('pg')">
           <button class="btn btn-secondary btn-sm" onclick="parseConnStr('pg')" style="flex-shrink:0">Parse ↓</button>
@@ -2080,14 +2768,15 @@ table.result-table th { position: relative; overflow: visible; }
       <div class="modal-field"><label>User</label><input id="connPgUser" type="text" autocomplete="off"></div>
       <div class="modal-field"><label>Password</label><input id="connPgPass" type="password" placeholder="(leave blank to keep current)"></div>
       <div class="conn-divider"></div>
-      <div class="modal-field" style="flex-direction:row;align-items:center;gap:8px">
-        <input type="checkbox" id="connPgSaveProfile" style="cursor:pointer">
-        <label for="connPgSaveProfile" style="text-transform:none;letter-spacing:0;cursor:pointer;font-size:12px">Save as profile named:</label>
-        <input id="connPgProfileName" type="text" placeholder="e.g. Dev" autocomplete="off" style="flex:1;font-size:12px;padding:4px 8px">
+      <div class="modal-field conn-option" style="flex-direction:row">
+        <input type="checkbox" id="connPgSaveProfile">
+        <label for="connPgSaveProfile">Save as profile</label>
+        <input id="connPgProfileName" type="text" placeholder="Profile name, e.g. Dev" autocomplete="off" aria-label="Profile name">
       </div>
-      <div class="modal-field" style="flex-direction:row;align-items:center;gap:8px">
-        <input type="checkbox" id="connPgReadOnly" style="cursor:pointer">
-        <label for="connPgReadOnly" style="text-transform:none;letter-spacing:0;cursor:pointer;font-size:12px">🔒 Read-only (block writes — recommended for PROD)</label>
+      <div class="conn-safety">
+        <input type="checkbox" id="connPgReadOnly" aria-describedby="connPgReadOnlyHelp">
+        <label for="connPgReadOnly">Read-only profile</label>
+        <small id="connPgReadOnlyHelp">The server rejects anything but SELECT. Recommended for production.</small>
       </div>
     </div>
     <div id="connError" class="conn-error"></div>
@@ -2198,7 +2887,12 @@ table.result-table th { position: relative; overflow: visible; }
 <script src="/vendor/codemirror/addon/comment/comment.min.js"></script>
 <script src="/vendor/sql-formatter/dist/sql-formatter.min.js"></script>
 <script src="/ux-helpers.js"></script>
+<script src="/pg-admin-ui.js"></script>
+<script src="/mssql-admin-ui.js"></script>
+<script src="/pg-tx-ui.js"></script>
 <script>
+const RUN_BTN_HTML = '<svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 3.2v9.6L12.6 8z" fill="currentColor" stroke="none"/></svg><span>Run</span><kbd>Ctrl&nbsp;&crarr;</kbd>';
+const EMPTY_RESULTS_HTML = '<div class="empty-state"><svg class="empty-ico" viewBox="0 0 48 48" aria-hidden="true"><rect x="7" y="9" width="34" height="30" rx="4"/><path d="M7 17h34M17 17v22M7 25h34"/></svg><strong>No results yet</strong><span>Press <kbd>Ctrl</kbd> <kbd>Enter</kbd> to run the query above, or pick a table on the left to preview its rows.</span></div>';
 // ── State ──────────────────────────────────────────────────────────────────────
 const state = {
   ms: { tables: [], result: null, db: '' },
@@ -2320,6 +3014,9 @@ function wirePanelActivation(side) {
   panel.addEventListener('focusin', () => setActivePanel(side));
 }
 
+let _editorFs = null;            // { side, area, wrap, opener, prevHeight } while a query editor is full window
+const _editorFsHeights = {};    // remembered editor height per side for full-window mode
+
 function _ledgerConnection(side) {
   if (dynamicPanels[side]) return connCache?.[side] || {};
   const type = srvType(side);
@@ -2334,21 +3031,33 @@ function renderConnectionLedger(side) {
   const type = srvType(side);
   const profile = dynamicPanels[side]?.profileName || (type === 'ms' ? activeMsProfile : activePgProfile);
   const endpoint = type === 'ms' ? connection.server : connection.host;
-  const connectionText = endpoint ? `${profile && profile !== '__default__' ? profile + ' · ' : ''}${endpoint}${connection.user ? ' · ' + connection.user : ''}` : 'Not connected';
+  const engineName = type === 'ms' ? 'SQL Server' : 'PostgreSQL';
+  const connectionText = endpoint ? `${engineName} · ${profile && profile !== '__default__' ? profile + ' · ' : ''}${endpoint}${connection.user ? ' · ' + connection.user : ''}` : 'Not connected';
   const environment = SQLConnectUX.classifyEnvironment({
     name: profile || '', server: connection.server, host: connection.host, profileName: profile || '', database: state[side].db,
   });
   const envEl = document.getElementById(side + 'LedgerEnv');
   const safetyEl = document.getElementById(side + 'LedgerSafety');
   const healthEl = document.getElementById(side + 'Health');
-  if (envEl) { envEl.textContent = environment === 'production' ? 'PROD' : 'STANDARD'; envEl.classList.toggle('ledger-prod', environment === 'production'); }
+  if (envEl) { envEl.textContent = environment === 'production' ? 'Production' : 'Standard'; envEl.classList.toggle('ledger-prod', environment === 'production'); }
   const connectionEl = document.getElementById(side + 'LedgerConnection');
   const databaseEl = document.getElementById(side + 'LedgerDatabase');
   const ledgerHealthEl = document.getElementById(side + 'LedgerHealth');
-  if (connectionEl) connectionEl.textContent = connectionText;
+  if (connectionEl) {
+    connectionEl.title = connectionText;
+    if (endpoint) {
+      const named = profile && profile !== '__default__';
+      const address = connection.user ? `${connection.user}@${endpoint}` : endpoint;
+      connectionEl.innerHTML = `<span class="lg-engine">${engineName}</span>${named ? `<span class="lg-profile">${esc(profile)}</span>` : ''}<span class="lg-addr">${esc(address)}</span>`;
+    } else connectionEl.textContent = connectionText;
+  }
   if (databaseEl) databaseEl.textContent = state[side].db || 'No database';
-  if (safetyEl) { safetyEl.textContent = readOnlyState[side] ? 'READ ONLY' : 'WRITABLE'; safetyEl.classList.toggle('ledger-safe', !!readOnlyState[side]); }
-  if (ledgerHealthEl) ledgerHealthEl.textContent = healthEl?.textContent?.trim() || 'Not checked';
+  if (safetyEl) { safetyEl.textContent = readOnlyState[side] ? 'Read-only' : 'Writable'; safetyEl.classList.toggle('ledger-safe', !!readOnlyState[side]); }
+  if (ledgerHealthEl) {
+    ledgerHealthEl.textContent = healthEl?.textContent?.trim() || 'Not checked';
+    ledgerHealthEl.dataset.state = ['ok', 'slow', 'down', 'checking'].find((c) => healthEl?.classList.contains(c)) || '';
+    ledgerHealthEl.title = healthEl?.title || 'Connection health';
+  }
   const dynamic = dynamicPanels[side];
   if (dynamic) {
     const paneTitle = workspacePaneLabel(side);
@@ -2361,6 +3070,7 @@ function renderConnectionLedger(side) {
     }
     updateWorkspacePaneChrome();
   }
+  if (_editorFs && _editorFs.side === side) renderEditorFsHead(side);
 }
 
 let _appMenuTrigger = null;
@@ -2729,7 +3439,7 @@ function bindOrAddDbTab(side, db) {
   // the current query stays put on its DB.
   const at = getActiveTab(side);
   const editor = editorFor(side);
-  if (at && (!at.db || !(at.content || '').trim())) {
+  if (at && !PgTx.isOpen(side, at.id) && (!at.db || !(at.content || '').trim())) {
     at.db = db;
     if (!at.name || /^(Query \d+|.+ — Query \d+)$/.test(at.name)) {
       at.name = `${db} — Query ${d.tabs.indexOf(at) + 1}`;
@@ -2798,7 +3508,7 @@ function _restoreTabResult(side, id) {
   if (R?.view) viewState[side + 'Results'] = R.view;
   if (!R) {
     if (state[side]) state[side].result = null;
-    if (resEl) resEl.innerHTML = '<div class="empty-state">Run a query to see results</div>';
+    if (resEl) resEl.innerHTML = EMPTY_RESULTS_HTML;
     if (rc) rc.textContent = 'No results';
     if (et) et.textContent = '';
     if (vr) vr.textContent = '';
@@ -2814,7 +3524,7 @@ function _restoreTabResult(side, id) {
     const lastSel = (R.data.results || []).slice().reverse().find(x => x.columns && x.columns.length);
     if (lastSel && lastSel.columns.length) setExportBtnsVisible(side, true);
   } else if (resEl) {
-    resEl.innerHTML = R.html || '<div class="empty-state">Run a query to see results</div>';
+    resEl.innerHTML = R.html || EMPTY_RESULTS_HTML;
   }
 }
 
@@ -2905,7 +3615,7 @@ function resizeByKeyboard(event, target) {
   if (target.classList.contains('dynamic-divider')) { const panel = document.getElementById(side + 'Panel'); const current = panel?.getBoundingClientRect().width || 560; const value = event.key === 'Home' ? 320 : event.key === 'End' ? 2400 : Math.max(320, Math.min(2400, current + (increase ? amount : -amount))); if (panel) panel.style.flex = `0 0 ${value}px`; target.setAttribute('aria-valuenow', String(value)); savePanelLayout(); return; }
   if (target.id === 'panelDivider') { const current = Number(target.getAttribute('aria-valuenow')); const value = event.key === 'Home' ? 20 : event.key === 'End' ? 80 : Math.max(20, Math.min(80, current + (increase ? amount / 10 : -amount / 10))); applyPanelRatio(value / 100); target.setAttribute('aria-valuenow', String(value)); return; }
   if (target.classList.contains('sidebar-resize')) { const panel = document.getElementById(side + 'Sidebar'); const current = panel.offsetWidth; const value = event.key === 'Home' ? SIDEBAR_MIN_PX : event.key === 'End' ? SIDEBAR_MAX_PX : Math.max(SIDEBAR_MIN_PX, Math.min(SIDEBAR_MAX_PX, current + (increase ? amount : -amount))); panel.style.width = value + 'px'; localStorage.setItem(`${SIDEBAR_WIDTH_KEY}:${side}`, String(value)); target.setAttribute('aria-valuenow', String(value)); return; }
-  const wrap = document.getElementById(side + 'SqlEditor'); const min = Number(target.getAttribute('aria-valuemin')) || EDITOR_MIN_PX; const max = Number(target.getAttribute('aria-valuemax')) || 1200; const requested = event.key === 'Home' ? min : event.key === 'End' ? max : wrap.offsetHeight + (increase ? amount : -amount); const value = Math.max(min, Math.min(max, requested)); wrap.style.height = value + 'px'; editorFor(side)?.refresh(); localStorage.setItem(`${EDITOR_HEIGHT_KEY}:${side}`, String(value)); target.setAttribute('aria-valuenow', String(value));
+  const wrap = document.getElementById(side + 'SqlEditor'); const min = Number(target.getAttribute('aria-valuemin')) || EDITOR_MIN_PX; const max = Number(target.getAttribute('aria-valuemax')) || 1200; const requested = event.key === 'Home' ? min : event.key === 'End' ? max : wrap.offsetHeight + (increase ? amount : -amount); const value = Math.max(min, Math.min(max, requested)); wrap.style.height = value + 'px'; editorFor(side)?.refresh(); _saveEditorHeight(side, value); target.setAttribute('aria-valuenow', String(value));
 }
 
 function renderTabs(side) {
@@ -2918,16 +3628,18 @@ function renderTabs(side) {
     const isDirty = t.savedContent !== undefined && t.content !== t.savedContent;
     const stats = t.lastRun;
     const statsBadge = stats
-      ? `<span class="tab-stats${stats.err ? ' err' : ''}">${stats.err ? '✕' : stats.rows + 'r'}</span>`
+      ? `<span class="tab-stats${stats.err ? ' err' : ''}">${stats.err ? 'Error' : `${stats.rows} row${stats.rows === 1 ? '' : 's'}`}</span>`
       : '';
     return `<div class="tab-item${isActive ? ' active' : ''}" data-tab-id="${t.id}" onclick="onTabClick('${side}',${t.id})" ondblclick="onTabDblClick(event,'${side}',${t.id})" oncontextmenu="showTabContextMenu(event,'${side}',${t.id})" title="${esc(t.name)} — dbl-click rename · right-click menu">` +
       `<span class="tab-name">${esc(t.name)}</span>` +
+      PgTx.tabBadge(side, t.id) +
       statsBadge +
       (isDirty ? `<span class="tab-dirty" title="Unsaved changes"></span>` : '') +
       (canClose ? `<span class="tab-close" onclick="event.stopPropagation();closeTab('${side}',${t.id})">×</span>` : '') +
       `</div>`;
   }).join('') + `<button class="tab-add" aria-label="New query tab" onclick="addTab('${side}')" title="New query tab">+</button>`;
   enhancePaneAccessibility(side);
+  PgTx.renderBar(side);
 }
 
 function onTabClick(side, id) {
@@ -2982,6 +3694,7 @@ function closeTab(side, id) {
   const hadTabFocus = !!document.activeElement?.closest(`#${CSS.escape(side + 'TabBar')} [role="tab"], #${CSS.escape(side + 'TabBar')} .tab-item`);
   const idx = d.tabs.findIndex(t => t.id === id);
   if (idx === -1 || d.tabs.length <= 1) return;
+  if (PgTx.isOpen(side, id)) { PgTx.confirmCloseTab(side, id).then(ok => { if (ok) closeTab(side, id); }); return; }
   if (d.activeId === id) { saveEditorToTab(side); _saveTabResult(side, id); }
   const closed = { side, engine: srvType(side), tab: _cloneRecovery(d.tabs[idx]), result: _cloneRecovery(tabResults[_tabResKey(side, id)]), index: idx, closedAt: Date.now() };
   _saveRecentlyClosed(SQLConnectUX.pushRecovery(_loadRecentlyClosed(), closed, 10));
@@ -3124,14 +3837,8 @@ function showTabContextMenu(event, side, id) {
   menu.querySelectorAll('.tab-ctx-item').forEach(el => {
     el.onclick = () => { items[+el.dataset.i].act(); menu.classList.remove('open'); };
   });
-  menu.style.left = event.clientX + 'px';
-  menu.style.top = event.clientY + 'px';
   menu.classList.add('open');
-  requestAnimationFrame(() => {
-    const r = menu.getBoundingClientRect();
-    if (r.right > window.innerWidth) menu.style.left = Math.max(4, window.innerWidth - r.width - 8) + 'px';
-    if (r.bottom > window.innerHeight) menu.style.top = Math.max(4, window.innerHeight - r.height - 8) + 'px';
-  });
+  placeContextMenu(menu, event.clientX, event.clientY);
 }
 
 function duplicateTab(side, id) {
@@ -3262,16 +3969,16 @@ function setRunState(side, stateVal) {
   if (stateVal === 'modified') {
     wrap.classList.add('state-modified');
     badge.classList.add('modified');
-    badge.textContent = '● MODIFIED';
+    badge.textContent = 'Modified';
   } else if (stateVal === 'fresh') {
     wrap.classList.add('state-fresh');
     badge.classList.add('fresh');
-    badge.textContent = '✓ FRESH';
+    badge.textContent = 'Up to date';
     runState[side].timer = setTimeout(() => setRunState(side, 'idle'), 5000);
   } else if (stateVal === 'error') {
     wrap.classList.add('state-error');
     badge.classList.add('error');
-    badge.textContent = '✕ ERROR';
+    badge.textContent = 'Error';
   }
 }
 
@@ -3454,7 +4161,7 @@ function initEditorSplitter(side) {
       document.body.classList.remove('row-resizing');
       document.removeEventListener('mousemove', onMove);
       document.removeEventListener('mouseup', onUp);
-      localStorage.setItem(`${EDITOR_HEIGHT_KEY}:${side}`, String(wrap.offsetHeight));
+      _saveEditorHeight(side, wrap.offsetHeight);
       divider.setAttribute('aria-valuenow', String(Math.round(wrap.offsetHeight)));
     }
     document.addEventListener('mousemove', onMove);
@@ -3462,6 +4169,13 @@ function initEditorSplitter(side) {
   }
 
   function onDoubleClick() {
+    if (isEditorFullscreen(side)) {
+      delete _editorFsHeights[side];
+      wrap.style.height = _editorFsDefaultHeight(side) + 'px';
+      editor.refresh();
+      divider.setAttribute('aria-valuenow', String(Math.round(wrap.getBoundingClientRect().height)));
+      return;
+    }
     wrap.style.height = '';
     editor.refresh();
     localStorage.removeItem(`${EDITOR_HEIGHT_KEY}:${side}`);
@@ -3646,7 +4360,7 @@ function initEditors() {
       if (selectNextPlaceholder(cm)) return;
       cm.replaceSelection('  ');
     },
-    'Escape': (cm) => { if (AC.isOpen()) { AC.hide(); }      else return CodeMirror.Pass; },
+    'Esc': (cm) => { if (AC.isOpen()) { AC.hide(); }      else return CodeMirror.Pass; }, // CodeMirror 5 names the key 'Esc'
     'Ctrl-/': toggleSqlComment,
     'Cmd-/':  toggleSqlComment,
   };
@@ -4283,21 +4997,27 @@ This can permanently modify or destroy data. Run anyway?`)) return { side, ok: f
   setExportBtnsVisible(side, false);
   runState[side].inFlight = true;
   const t = Date.now();
+  const runTabId = getActiveTab(side)?.id;
   let outcome;
   try {
-    const data = await api(srvApi(side) + '/query', 'POST', { query, database: state[side].db });
+    const data = await api(srvApi(side) + '/query', 'POST', { query, database: state[side].db, ...PgTx.requestExtras(side, runTabId) });
     state[side].result = data;
+    PgTx.applyResult(side, runTabId, data.tx);
     const results = data.results || [];
     const lastSel = [...results].reverse().find(r => r.columns?.length) || results[results.length - 1];
     const totalRows = lastSel ? lastSel.rows.length : 0;
     const totalCols = lastSel ? lastSel.columns.length : 0;
-    document.getElementById(side + 'RowCount').textContent = results.length > 1
+    document.getElementById(side + 'RowCount').textContent = (data.error ? 'Error · ' : '') + (results.length > 1
       ? `${results.length} statements · last ${totalRows.toLocaleString()} row${totalRows !== 1 ? 's' : ''}`
-      : `${totalRows.toLocaleString()} row${totalRows !== 1 ? 's' : ''} · ${totalCols} col${totalCols !== 1 ? 's' : ''}`;
+      : `${totalRows.toLocaleString()} row${totalRows !== 1 ? 's' : ''} · ${totalCols} col${totalCols !== 1 ? 's' : ''}`);
+    document.getElementById(side + 'RowCount').classList.toggle('is-error', !!data.error);
     const elapsed = Date.now() - t;
     const time = new Date().toLocaleTimeString('en-GB');
     document.getElementById(side + 'ExecTime').textContent = `${time} · ${elapsed}ms`;
-    showToast(`${srvLabel(side)} · ${results.length} stmt · ${totalRows} rows · ${elapsed}ms`, data.error ? 'error' : 'success');
+    showToast(data.error
+      ? `${srvLabel(side)}: statement ${(data.error.statementIndex ?? 0) + 1} failed`
+      : `${srvLabel(side)}: ${results.length > 1 ? `${results.length} statements, ` : ''}${totalRows.toLocaleString()} row${totalRows !== 1 ? 's' : ''} in ${elapsed} ms`,
+      data.error ? 'error' : 'success');
     renderMultiResults(side, side + 'Results', data, buildTypeMap(side));
     pushHistory(side, query, state[side].db, totalRows, elapsed);
     runState[side].lastQuery = query;
@@ -4312,6 +5032,7 @@ This can permanently modify or destroy data. Run anyway?`)) return { side, ok: f
     }
     outcome = { side, ok: !data.error, data };
   } catch (e) {
+    PgTx.applyError(side, runTabId, e);
     state[side].result = null;
     setExportBtnsVisible(side, false);
     document.getElementById(side + 'RowCount').textContent = 'Error';
@@ -4325,8 +5046,8 @@ This can permanently modify or destroy data. Run anyway?`)) return { side, ok: f
   }
   setProgress(side, false);
   btn.disabled = false;
-  btn.innerHTML = '▶ Run';
-  btn.style.display = 'inline-block';
+  btn.innerHTML = RUN_BTN_HTML;
+  btn.style.display = '';
   document.getElementById(side + 'CancelBtn').style.display = 'none';
   updateWorkspaceActions();
   return outcome;
@@ -4393,7 +5114,7 @@ function undoClear(side) {
 function clearSide(side) {
   _pushClearRecovery(side);
   editorFor(side).setValue('');
-  document.getElementById(side + 'Results').innerHTML = '<div class="empty-state">Run a query to see results</div>';
+  document.getElementById(side + 'Results').innerHTML = EMPTY_RESULTS_HTML;
   document.getElementById(side + 'RowCount').textContent = 'No results';
   document.getElementById(side + 'ExecTime').textContent = '';
   document.getElementById(side + 'VisibleRange').textContent = '';
@@ -4554,7 +5275,7 @@ function renderTableList(side, tables) {
   el.innerHTML =
     renderObjectGroup(side, 'tables', 'Tables', tables, renderTableItems) +
     renderObjectGroup(side, 'views',  'Views',  views,  renderViewItems) +
-    renderObjectGroup(side, 'procs',  srvType(side) === 'ms' ? 'Stored Procedures' : 'Functions & Procedures', procs, renderProcItems);
+    renderObjectGroup(side, 'procs',  srvType(side) === 'ms' ? 'Stored procedures' : 'Functions and procedures', procs, renderProcItems);
 }
 
 function renderObjectGroup(side, group, label, items, itemRenderer) {
@@ -4606,13 +5327,19 @@ function renderTableItems(side, tables) {
       const chevron = isExpanded ? '▾' : '▸';
       const colsHtml = isExpanded ? renderColumnList(side, schema, n) : '';
       return `<div class="table-row">` +
-        `<span class="schema-toggle" data-action="toggle-table" data-side="${escAttr(side)}" data-schema="${escAttr(schema)}" data-name="${escAttr(n)}" onclick="event.stopPropagation();browserActionFromElement(this)" title="Show columns">${chevron}</span>` +
-        `<div class="table-item ${cls}" role="treeitem" tabindex="0" style="flex:1" data-action="open-table" data-side="${escAttr(side)}" data-schema="${escAttr(schema)}" data-name="${escAttr(n)}" onclick="browserActionFromElement(this)" onkeydown="safeBrowserKeydown(event,this)" ondblclick="browserActionFromElement(this,'dbl')" title="${escAttr(schema)}.${escAttr(n)} — double-click to insert SELECT">${esc(n)}${meta}</div><button type="button" class="table-actions" aria-label="Table actions" data-side="${escAttr(side)}" data-schema="${escAttr(schema)}" data-name="${escAttr(n)}" data-kind="table" onclick="showTableActions(event,this)">⋯</button>` +
+        `<span class="schema-toggle${isExpanded ? ' open' : ''}" data-action="toggle-table" data-side="${escAttr(side)}" data-schema="${escAttr(schema)}" data-name="${escAttr(n)}" onclick="event.stopPropagation();browserActionFromElement(this)" title="Show columns">${chevron}</span>` +
+        `<div class="table-item ${cls}" role="treeitem" tabindex="0" style="flex:1" data-action="open-table" data-side="${escAttr(side)}" data-schema="${escAttr(schema)}" data-name="${escAttr(n)}" onclick="browserActionFromElement(this)" onkeydown="safeBrowserKeydown(event,this)" ondblclick="browserActionFromElement(this,'dbl')" title="${escAttr(schema)}.${escAttr(n)} — double-click to insert SELECT">${TREE_ICO.table}${esc(n)}${meta}</div><button type="button" class="table-actions" aria-label="Table actions" data-side="${escAttr(side)}" data-schema="${escAttr(schema)}" data-name="${escAttr(n)}" data-kind="table" onclick="showTableActions(event,this)">⋯</button>` +
         `</div>` + colsHtml;
     }).join('');
   }).join('');
 }
 
+const TREE_ICO = {
+  table: '<svg class="ico ti-ico" viewBox="0 0 16 16" aria-hidden="true"><rect x="2.4" y="2.8" width="11.2" height="10.4" rx="1.4"/><path d="M2.4 6.2h11.2M2.4 9.6h11.2M6.6 6.2v7"/></svg>',
+  view: '<svg class="ico ti-ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M1.8 8s2.3-4.2 6.2-4.2S14.2 8 14.2 8s-2.3 4.2-6.2 4.2S1.8 8 1.8 8z"/><circle cx="8" cy="8" r="1.8"/></svg>',
+  fn: '<svg class="ico ti-ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M10.8 2.8h-1c-1.2 0-1.9.7-2.1 1.9L6.3 11.3c-.2 1.2-.9 1.9-2.1 1.9h-1M4.8 6.4h5.6"/></svg>',
+  proc: '<svg class="ico ti-ico" viewBox="0 0 16 16" aria-hidden="true"><rect x="2.4" y="3" width="11.2" height="10" rx="1.6"/><path d="M5 6.4 6.8 8 5 9.6M8.4 10h2.6"/></svg>',
+};
 function renderViewItems(side, views) {
   const grouped = {};
   views.forEach(v => { (grouped[v.schema] ||= []).push(v.name); });
@@ -4621,7 +5348,7 @@ function renderViewItems(side, views) {
       const storeKey = `view:${schema}.${n}`;
       const isActive = activeTableKey[side] === storeKey;
       const cls = isActive ? 'active' : '';
-      return `<div class="table-row"><div class="table-item ${cls}" role="treeitem" tabindex="0" style="flex:1;padding-left:1.5em" data-action="open-view" data-side="${escAttr(side)}" data-schema="${escAttr(schema)}" data-name="${escAttr(n)}" onclick="browserActionFromElement(this)" onkeydown="safeBrowserKeydown(event,this)" ondblclick="browserActionFromElement(this,'dbl')" title="${escAttr(schema)}.${escAttr(n)} — double-click to insert SELECT">👁 ${esc(schema)}.${esc(n)}</div><button type="button" class="table-actions" aria-label="Table actions" data-side="${escAttr(side)}" data-schema="${escAttr(schema)}" data-name="${escAttr(n)}" data-kind="view" onclick="showTableActions(event,this)">⋯</button></div>`;
+      return `<div class="table-row"><div class="table-item ${cls}" role="treeitem" tabindex="0" style="flex:1;padding-left:1.5em" data-action="open-view" data-side="${escAttr(side)}" data-schema="${escAttr(schema)}" data-name="${escAttr(n)}" onclick="browserActionFromElement(this)" onkeydown="safeBrowserKeydown(event,this)" ondblclick="browserActionFromElement(this,'dbl')" title="${escAttr(schema)}.${escAttr(n)} — double-click to insert SELECT">${TREE_ICO.view}${esc(schema)}.${esc(n)}</div><button type="button" class="table-actions" aria-label="Table actions" data-side="${escAttr(side)}" data-schema="${escAttr(schema)}" data-name="${escAttr(n)}" data-kind="view" onclick="showTableActions(event,this)">⋯</button></div>`;
     }).join('');
   }).join('');
 }
@@ -4633,8 +5360,8 @@ function renderProcItems(side, procs) {
     const cls = isActive ? 'active' : '';
     const paramsJson = escAttr(JSON.stringify(p.params || []));
     const kind = p.kind || 'PROCEDURE';
-    const glyph = kind === 'FUNCTION' ? 'ƒ' : '⚙';
-    return `<div class="table-row"><div class="table-item ${cls}" role="treeitem" tabindex="0" style="flex:1;padding-left:1.5em" data-action="open-proc" data-side="${escAttr(side)}" data-schema="${escAttr(p.schema)}" data-name="${escAttr(p.name)}" data-kind="${escAttr(kind)}" data-params="${paramsJson}" onclick="browserActionFromElement(this)" onkeydown="safeBrowserKeydown(event,this)" title="${escAttr(kind)}: ${escAttr(p.schema)}.${escAttr(p.name)}">${glyph} ${esc(p.schema)}.${esc(p.name)}</div><button type="button" class="table-actions" aria-label="Table actions" data-side="${escAttr(side)}" data-schema="${escAttr(p.schema)}" data-name="${escAttr(p.name)}" data-kind="${escAttr(kind)}" data-params="${paramsJson}" onclick="showTableActions(event,this)">⋯</button></div>`;
+    const glyph = kind === 'FUNCTION' ? TREE_ICO.fn : TREE_ICO.proc;
+    return `<div class="table-row"><div class="table-item ${cls}" role="treeitem" tabindex="0" style="flex:1;padding-left:1.5em" data-action="open-proc" data-side="${escAttr(side)}" data-schema="${escAttr(p.schema)}" data-name="${escAttr(p.name)}" data-kind="${escAttr(kind)}" data-params="${paramsJson}" onclick="browserActionFromElement(this)" onkeydown="safeBrowserKeydown(event,this)" title="${escAttr(kind)}: ${escAttr(p.schema)}.${escAttr(p.name)}">${glyph}${esc(p.schema)}.${esc(p.name)}</div><button type="button" class="table-actions" aria-label="Table actions" data-side="${escAttr(side)}" data-schema="${escAttr(p.schema)}" data-name="${escAttr(p.name)}" data-kind="${escAttr(kind)}" data-params="${paramsJson}" onclick="showTableActions(event,this)">⋯</button></div>`;
   }).join('');
 }
 
@@ -4829,7 +5556,7 @@ const renderState = { msResults: false, pgResults: false }; // unused; kept for 
 const defaultViewState = () => ({ sortCol: null, sortDir: 1, filters: {}, globalFilter: '' });
 const viewState = { msResults: defaultViewState(), pgResults: defaultViewState() };
 
-function processRows(rows, vs) {
+function processRows(rows, vs, columns) {
   let out = rows;
   const filterCols = Object.keys(vs.filters).filter(k => vs.filters[k] !== '');
   if (filterCols.length) {
@@ -4839,8 +5566,8 @@ function processRows(rows, vs) {
       const q = vs.filters[c].toLowerCase();
       const raw = String(v).toLowerCase();
       if (raw.includes(q)) return true;
-      const conv = fmtUtcToGmt8(String(v));
-      return conv !== null && conv.toLowerCase().includes(q);
+      const conv = temporalDisplay(v, temporalKind(vs._temporal, columns ? columns.indexOf(c) : -1), vs._temporal);
+      return conv !== null && conv.text.toLowerCase().includes(q);
     }));
   }
   if (vs.globalFilter) {
@@ -4915,7 +5642,7 @@ function renderMultiResults(side, containerId, data, typeMap) {
       const snapshotButton = document.createElement('button');
       snapshotButton.type = 'button';
       snapshotButton.className = 'btn btn-secondary btn-sm';
-      snapshotButton.textContent = '📌 Snapshot';
+      snapshotButton.innerHTML = '<svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M9.6 2.4 13.6 6.4 11.8 8.2 10.8 11.2 4.8 5.2 7.8 4.2z"/><path d="M6.6 9.4 2.6 13.4"/></svg><span>Snapshot</span>';
       snapshotButton.title = 'Keep this result set available for comparison';
       snapshotButton.addEventListener('click', () => captureResultSnapshot(side, idx));
       header.appendChild(snapshotButton);
@@ -4929,6 +5656,7 @@ function renderMultiResults(side, containerId, data, typeMap) {
       el.appendChild(block);
       viewState[subId] = defaultViewState();
       viewState[subId]._sourceTable = _parseBaseTable(side, r.statement);
+      viewState[subId]._temporal = r.temporal || null;
       renderResults(subId, r.columns, r.rows, typeMap);
     } else {
       el.appendChild(block);
@@ -4938,7 +5666,7 @@ function renderMultiResults(side, containerId, data, typeMap) {
     const errBlock = document.createElement('div');
     errBlock.className = 'stmt-error error-box';
     const lineHint = data.error.lineNumber ? ` (line ${data.error.lineNumber})` : '';
-    errBlock.innerHTML = `<strong>Error at statement ${data.error.statementIndex + 1}${lineHint}:</strong> ${esc(data.error.message)}`;
+    errBlock.innerHTML = `<div class="err-row"><span class="err-title">Statement ${data.error.statementIndex + 1} failed${lineHint}</span></div><div class="err-msg">${esc(data.error.message)}</div>`;
     el.appendChild(errBlock);
   }
   // Sticky h-scroll overlay must be wired AFTER renderResults has laid out the
@@ -5023,6 +5751,24 @@ function setupHScrollOverlay(containerId) {
   bind(outer.querySelector('.stmt-body'));
 }
 
+// A column is numeric when every non-null value it holds is a number (or a
+// plain numeric string, as PostgreSQL returns numeric/bigint). Leading-zero
+// codes stay text. Only alignment changes; the values are never touched.
+const NUMERIC_TEXT_RE = /^-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?$/;
+function numericColumns(columns, rows, kinds = []) {
+  return columns.map((c, ci) => {
+    if (kinds[ci]) return false;
+    let seen = 0;
+    for (let i = 0; i < rows.length && seen < 200; i++) {
+      const v = rows[i]?.[c];
+      if (v === null || v === undefined) continue;
+      if (typeof v === 'number' || typeof v === 'bigint' || (typeof v === 'string' && NUMERIC_TEXT_RE.test(v))) { seen++; continue; }
+      return false;
+    }
+    return seen > 0;
+  });
+}
+
 function renderResults(containerId, columns, rows, typeMap = {}) {
   const el = document.getElementById(containerId);
   // The container can be replaced out from under us (a parent re-render detaches
@@ -5042,11 +5788,15 @@ function renderResults(containerId, columns, rows, typeMap = {}) {
     return;
   }
   const vs = viewState[containerId];
-  const processed = processRows(rows, vs);
+  const processed = processRows(rows, vs, columns);
   vs._processed = processed;
   vs._columns = columns;
   vs._rows = rows;
   const escCols = columns.map(esc);
+  const tm = vs._temporal || null;
+  const kinds = columns.map((c, ci) => temporalKind(tm, ci));
+  const numCols = numericColumns(columns, rows, kinds);
+  const numAttr = numCols.map(n => (n ? ' class="num"' : ''));
   const isFiltered = Object.values(vs.filters).some(v => v !== '');
   let banner = '';
   if (isFiltered) {
@@ -5054,16 +5804,16 @@ function renderResults(containerId, columns, rows, typeMap = {}) {
   }
 
   const storedWidths = getColWidths(containerId);
-  const th = `<th class="row-num-col">#</th>` + columns.map(c => {
+  const th = `<th class="row-num-col">#</th>` + columns.map((c, ci) => {
     const t = typeMap[c];
     const isSorted = vs.sortCol === c;
     const arrow = isSorted ? (vs.sortDir > 0 ? ' ▲' : ' ▼') : '';
     const filterVal = vs.filters[c] || '';
     const w = storedWidths[c];
     const wStyle = w ? ` style="min-width:${w}px;max-width:${w}px;width:${w}px"` : '';
-    return `<th data-col="${esc(c)}"${wStyle}>
+    return `<th data-col="${esc(c)}"${numAttr[ci]}${wStyle}>
       <div class="th-label" data-act="sort">${esc(c)}${t ? `<span class="col-type">${esc(t)}</span>` : ''}<span class="sort-ind">${arrow}</span><span class="th-stats-icon" data-act="stats" title="Column statistics">σ</span></div>
-      <input class="th-filter" data-act="filter" placeholder="filter…" value="${esc(filterVal)}">
+      <input class="th-filter" data-act="filter" placeholder="Filter" value="${esc(filterVal)}">
       <span class="col-resize-handle" data-act="resize"></span>
     </th>`;
   }).join('');
@@ -5085,7 +5835,7 @@ function renderResults(containerId, columns, rows, typeMap = {}) {
   // Small result sets: render everything, no virtualization overhead.
   if (processed.length <= VIRT_THRESHOLD) {
     const tbody = processed.map((row, ri) =>
-      `<tr data-r="${ri}"><td class="row-num-col">${ri + 1}</td>${columns.map((c, ci) => `<td data-col="${escCols[ci]}">${fmtCell(row[c])}</td>`).join('')}</tr>`
+      `<tr data-r="${ri}"><td class="row-num-col">${ri + 1}</td>${columns.map((c, ci) => `<td data-col="${escCols[ci]}"${numAttr[ci]}>${fmtCell(row[c], kinds[ci], tm)}</td>`).join('')}</tr>`
     ).join('');
     el.innerHTML = banner + `<table class="result-table"><thead><tr>${th}</tr></thead><tbody>${tbody}</tbody></table>`;
     wireHeaders();
@@ -5123,7 +5873,7 @@ function renderResults(containerId, columns, rows, typeMap = {}) {
   virtState[containerId] = st;
 
   const renderRow = (row, ri) =>
-    `<tr data-r="${ri}"><td class="row-num-col">${ri + 1}</td>${columns.map((c, ci) => `<td data-col="${escCols[ci]}">${fmtCell(row[c])}</td>`).join('')}</tr>`;
+    `<tr data-r="${ri}"><td class="row-num-col">${ri + 1}</td>${columns.map((c, ci) => `<td data-col="${escCols[ci]}"${numAttr[ci]}>${fmtCell(row[c], kinds[ci], tm)}</td>`).join('')}</tr>`;
 
   const renderWindow = () => {
     st.rafPending = false;
@@ -5264,15 +6014,29 @@ function navigateContextMenu(event) {
   if (event.key === 'Home') next = items[0]; if (event.key === 'End') next = items.at(-1);
   if (next) { event.preventDefault(); next.focus(); }
 }
+// Shared placement for every floating context menu (table/db/result `⋯`, cell, tab).
+// Opens at (x, y) or, with `anchor` (a trigger's rect), below it; flips above the trigger / shifts
+// up when it would pass the bottom edge, clamps to all four viewport edges. Call after the menu has
+// the `open` class (it must be measurable). max-height + overflow in CSS cover very small windows.
+function placeContextMenu(menu, x, y, anchor) {
+  const M = 8, vw = document.documentElement.clientWidth || window.innerWidth, vh = document.documentElement.clientHeight || window.innerHeight;
+  menu.style.maxHeight = `${Math.max(80, vh - 2 * M)}px`;
+  const w = menu.offsetWidth, h = menu.offsetHeight;
+  let left = x, top = y;
+  if (anchor && top + h > vh - M && anchor.top - 4 - h >= M) top = anchor.top - 4 - h;
+  if (left + w > vw - M) left = anchor ? anchor.right - w : vw - M - w;
+  if (top + h > vh - M) top = vh - M - h;
+  menu.style.left = `${Math.max(M, left)}px`; menu.style.top = `${Math.max(M, top)}px`;
+}
 function openContextMenu(menu, event, items) {
-  menu.setAttribute('role', 'menu'); menu.innerHTML = items.map((item, i) => `<button type="button" role="menuitem" data-i="${i}">${item.label}</button>`).join('');
+  menu.setAttribute('role', 'menu'); menu.innerHTML = items.map((item, i) => item.heading ? `<div class="cell-ctx-head" role="presentation">${item.heading}</div>` : item.sep ? '<div class="cell-ctx-sep" role="separator"></div>' : `<button type="button" role="menuitem" data-i="${i}"${item.danger ? ' class="danger"' : ''}>${item.label}</button>`).join('');
   menu.querySelectorAll('[role="menuitem"]').forEach(item => item.onclick = () => { items[Number(item.dataset.i)].act(); closeContextMenu(); });
-  const rect = event.currentTarget.getBoundingClientRect(); menu.style.left = `${rect.left}px`; menu.style.top = `${rect.bottom + 4}px`; menu.classList.add('open'); menu.querySelector('[role="menuitem"]')?.focus();
+  const rect = event.currentTarget.getBoundingClientRect(); menu.classList.add('open'); placeContextMenu(menu, rect.left, rect.bottom + 4, rect); menu.querySelector('[role="menuitem"]')?.focus({ preventScroll: true });
 }
 function showResultActions(event, side) {
   const menu = _ensureCellMenu(); _contextInvoker = event.currentTarget;
   const results = state[side]?.result?.results || []; const lastIndex = results.findLastIndex(result => Array.isArray(result.columns) && result.columns.length);
-  const items = [{ label: 'Copy CSV', act: () => copyCSV(side) }, { label: 'Download CSV', act: () => downloadCSV(side) }, { label: 'Copy JSON', act: () => copyJSON(side) }, { label: 'Snapshot result', act: () => captureResultSnapshot(side, lastIndex) }];
+  const items = [{ label: 'Copy CSV', act: () => copyCSV(side) }, { label: 'Download CSV', act: () => downloadCSV(side) }, { label: 'Copy JSON', act: () => copyJSON(side) }, { label: 'Download JSON', act: () => downloadJSON(side) }, { label: 'Snapshot result', act: () => captureResultSnapshot(side, lastIndex) }];
   openContextMenu(menu, event, items);
 }
 function showTableActions(event, trigger) {
@@ -5280,6 +6044,78 @@ function showTableActions(event, trigger) {
   const { side, schema, name, kind } = trigger.dataset; let params = []; try { params = JSON.parse(trigger.dataset.params || '[]'); } catch {}
   const insert = kind === 'view' ? () => insertViewQuery(side, schema, name) : kind === 'table' ? () => insertTableQuery(side, schema, name) : () => insertProcQuery(side, schema, name, params, kind);
   const items = [{ label: 'Open query', act: insert }, { label: 'Copy qualified name', act: () => _copy(`${schema}.${name}`) }];
+  const isRelation = kind === 'table' || kind === 'view';
+  if (isRelation) items.push(...relationMenuItems(side, kind, schema, name));
+  if (window.PgAdmin) items.push(...PgAdmin.objectMenuItems(side, kind, schema, name, params));
+  if (window.MsAdmin) items.push(...MsAdmin.objectMenuItems(side, kind, schema, name));
+  if (kind === 'table' && srvType(side) === 'ms') items.push(...msTableDangerItems(side, schema, name));
+  // Destructive scripts always go last, after a separator.
+  const safe = items.filter(item => !item.danger), danger = items.filter(item => item.danger);
+  const heading = { heading: `<b>${esc(schema)}.${esc(name)}</b>` };
+  openContextMenu(menu, event, [heading, ...(danger.length ? [...safe, { sep: true }, ...danger] : safe)]);
+}
+
+// Generated SQL opens in a new editor tab for review; it is never executed here.
+function openScriptTab(side, sql, title) {
+  addTab(side);
+  const tab = tabsState[side].tabs.find(t => t.id === tabsState[side].activeId);
+  if (tab && title) tab.name = title;
+  const editor = editorFor(side);
+  if (editor) { editor.setValue(sql); editor.focus(); }
+  saveEditorToTab(side); saveTabs(side); renderTabs(side);
+}
+function _qualifiedIdent(side, schema, name) { return `${_quoteIdent(side, schema)}.${_quoteIdent(side, name)}`; }
+function _sqlStr(v) { return `'${String(v).replace(/'/g, "''")}'`; }
+// The columns endpoint (and colCache) carries name/type only, not nullability or
+// defaults, so "Script columns" scripts an INFORMATION_SCHEMA query for review.
+function scriptColumnsSql(side, schema, name) {
+  const header = `-- Columns of ${_qualifiedIdent(side, schema, name)}\n`;
+  if (srvType(side) === 'ms') {
+    return header + 'SELECT COLUMN_NAME, DATA_TYPE, CHARACTER_MAXIMUM_LENGTH, NUMERIC_PRECISION, NUMERIC_SCALE, IS_NULLABLE, COLUMN_DEFAULT\n'
+      + 'FROM INFORMATION_SCHEMA.COLUMNS\n'
+      + `WHERE TABLE_SCHEMA = ${_sqlStr(schema)} AND TABLE_NAME = ${_sqlStr(name)}\n`
+      + 'ORDER BY ORDINAL_POSITION;\n';
+  }
+  return header + 'SELECT column_name, data_type, character_maximum_length, numeric_precision, numeric_scale, is_nullable, column_default\n'
+    + 'FROM information_schema.columns\n'
+    + `WHERE table_schema = ${_sqlStr(schema)} AND table_name = ${_sqlStr(name)}\n`
+    + 'ORDER BY ordinal_position;\n';
+}
+function relationMenuItems(side, kind, schema, name) {
+  const target = _qualifiedIdent(side, schema, name);
+  return [
+    { label: `Copy ${kind} name`, act: () => _copy(name) },
+    { label: 'Count rows', act: () => openScriptTab(side, `SELECT COUNT(*) AS row_count\nFROM ${target};\n`, `Count ${name}`) },
+    { label: 'Script columns', act: () => openScriptTab(side, scriptColumnsSql(side, schema, name), `Columns ${name}`) },
+  ];
+}
+// SQL Server counterpart of the PostgreSQL Script DROP/TRUNCATE entries (PgAdmin is PG-only).
+function msTableDangerItems(side, schema, name) {
+  const target = _qualifiedIdent(side, schema, name);
+  return [
+    { label: 'Script DROP TABLE', danger: true, act: () => openScriptTab(side, `-- review before running\nDROP TABLE ${target};\n`, `DROP ${name}`) },
+    { label: 'Script TRUNCATE TABLE', danger: true, act: () => openScriptTab(side, `-- review before running\nTRUNCATE TABLE ${target};\n`, `TRUNCATE ${name}`) },
+  ];
+}
+
+// Database actions (⋯ button beside the database picker; static and dynamic panes).
+function listTablesSql(side) {
+  return srvType(side) === 'ms'
+    ? "SELECT TOP 1000 TABLE_SCHEMA, TABLE_NAME\nFROM INFORMATION_SCHEMA.TABLES\nWHERE TABLE_TYPE = 'BASE TABLE'\nORDER BY 1, 2;\n"
+    : "SELECT table_schema, table_name\nFROM information_schema.tables\nWHERE table_type = 'BASE TABLE'\n  AND table_schema NOT IN ('pg_catalog', 'information_schema')\nORDER BY 1, 2\nLIMIT 1000;\n";
+}
+function refreshDatabases(side) {
+  if (dynamicPanels[side]) return loadDatabasesFor(side, { keepCurrent: true });
+  return side === 'ms' ? loadMsDatabases() : loadPgDatabases();
+}
+function showDatabaseActions(event, side) {
+  event.preventDefault(); event.stopPropagation(); const menu = _ensureCellMenu(); _contextInvoker = event.currentTarget;
+  const db = state[side]?.db || document.getElementById(side + 'DbSelect')?.value || '';
+  const items = [
+    { label: 'Copy database name', act: () => db ? _copy(db) : showToast('Pick a database first.', 'info') },
+    { label: 'Refresh databases', act: () => refreshDatabases(side) },
+    { label: 'List tables', act: () => db ? openScriptTab(side, listTablesSql(side), 'Tables') : showToast('Pick a database first.', 'info') },
+  ];
   openContextMenu(menu, event, items);
 }
 
@@ -5413,14 +6249,8 @@ function showCellContextMenu(e, outerId) {
       menu.classList.remove('open');
     };
   });
-  menu.style.left = e.clientX + 'px';
-  menu.style.top = e.clientY + 'px';
   menu.classList.add('open');
-  requestAnimationFrame(() => {
-    const r = menu.getBoundingClientRect();
-    if (r.right > window.innerWidth) menu.style.left = Math.max(4, window.innerWidth - r.width - 8) + 'px';
-    if (r.bottom > window.innerHeight) menu.style.top = Math.max(4, window.innerHeight - r.height - 8) + 'px';
-  });
+  placeContextMenu(menu, e.clientX, e.clientY);
 }
 
 (function wireCellContextMenu() {
@@ -5444,7 +6274,7 @@ function openCompare() {
   if (all.length < 2) {
     document.getElementById('compareStats').innerHTML = '';
     document.getElementById('compareScroll').innerHTML =
-      '<div class="empty-state">Pick two sources above. Run a query and click 📌 Snapshot on any result to add it here — snapshots let you compare across different editors and tabs.</div>';
+      '<div class="empty-state">Pick two sources above. Run a query and click Snapshot on any result to add it here — snapshots let you compare across different editors and tabs.</div>';
     return;
   }
   renderComparison();
@@ -5629,8 +6459,8 @@ function renderComparison() {
       const aVal = r.aRow && m.aCol ? r.aRow[m.aCol] : undefined;
       const bVal = r.bRow && m.bCol ? r.bRow[m.bCol] : undefined;
       const isDiff = m.aCol && m.bCol && r.aRow && r.bRow && !valEq(aVal, bVal);
-      const aCell = m.aCol ? `<td class="${isDiff ? 'cell-diff' : 'cell-match'}">${r.aRow ? fmtCell(aVal) : '<span class="cell-empty">—</span>'}</td>` : '';
-      const bCell = m.bCol ? `<td class="${bColClass} ${isDiff ? 'cell-diff' : 'cell-match'}">${r.bRow ? fmtCell(bVal) : '<span class="cell-empty">—</span>'}</td>` : '';
+      const aCell = m.aCol ? `<td class="${isDiff ? 'cell-diff' : 'cell-match'}">${r.aRow ? fmtCell(aVal, temporalKindOf(data.a.result, m.aCol), data.a.result.temporal) : '<span class="cell-empty">—</span>'}</td>` : '';
+      const bCell = m.bCol ? `<td class="${bColClass} ${isDiff ? 'cell-diff' : 'cell-match'}">${r.bRow ? fmtCell(bVal, temporalKindOf(data.b.result, m.bCol), data.b.result.temporal) : '<span class="cell-empty">—</span>'}</td>` : '';
       return aCell + bCell;
     }).join('');
 
@@ -5793,7 +6623,7 @@ function renderMsProfileToggle() {
   const addBtn = `<button class="profile-add-btn" aria-label="Add SQL Server connection" title="Add a new SQL Server connection" onclick="openAddConnModal('ms')">＋</button>`;
   const _d = window.__defaults?.ms;
   const _defBtn = (_d && _d.server)
-    ? `<button class="profile-btn${activeMsProfile === '__default__' ? ' active' : ''}" title="Server default connection from .env\n${esc(_d.server)} · ${esc(_d.user)}" onclick="switchMsToDefault()">⭐ Default</button>`
+    ? `<button class="profile-btn${activeMsProfile === '__default__' ? ' active' : ''}" title="Server default connection from .env\n${esc(_d.server)} · ${esc(_d.user)}" onclick="switchMsToDefault()">Default</button>`
     : '';
   container.innerHTML = _defBtn + profiles.map(p =>
     `<button class="profile-btn${activeMsProfile === p.name ? ' active' : ''}${p.readOnly ? ' readonly' : ''}"
@@ -5882,7 +6712,7 @@ function renderProfileToggle() {
   const addBtn = `<button class="profile-add-btn" aria-label="Add PostgreSQL connection" title="Add a new PostgreSQL connection" onclick="openAddConnModal('pg')">＋</button>`;
   const _d = window.__defaults?.pg;
   const _defBtn = (_d && _d.host)
-    ? `<button class="profile-btn${activePgProfile === '__default__' ? ' active' : ''}" title="Server default connection from .env\n${esc(_d.host)}:${esc(_d.port)} · ${esc(_d.user)}" onclick="switchPgToDefault()">⭐ Default</button>`
+    ? `<button class="profile-btn${activePgProfile === '__default__' ? ' active' : ''}" title="Server default connection from .env\n${esc(_d.host)}:${esc(_d.port)} · ${esc(_d.user)}" onclick="switchPgToDefault()">Default</button>`
     : '';
   container.innerHTML = _defBtn + profiles.map(p =>
     `<button class="profile-btn${activePgProfile === p.name ? ' active' : ''}${p.readOnly ? ' readonly' : ''}"
@@ -5946,7 +6776,7 @@ async function switchPgProfile(name) {
 // ── Profile rename ────────────────────────────────────────────────────────────
 // Double-click a profile chip to rename it; left-click switches, right-click
 // deletes. Only the name changes — the stored password and connection fields are
-// carried across untouched. The ⭐ Default chip comes from .env, not localStorage,
+// carried across untouched. The Default chip comes from .env, not localStorage,
 // so it has no rename affordance.
 const PROFILE_NAME_MAX = 60;
 
@@ -6070,7 +6900,7 @@ async function openConnModal(side, blank = false, panel = null, modalOwner = nul
   if (isMsType) {
     document.getElementById('connMsSect').style.display = '';
     document.getElementById('connPgSect').style.display = 'none';
-    document.getElementById('connModalTitle').textContent = blank ? 'Add SQL Server Connection' : (isSecondary ? 'SQL Server Connection (Slot 2)' : 'SQL Server Connection');
+    document.getElementById('connModalTitle').textContent = blank ? 'Add SQL Server connection' : (isSecondary ? 'SQL Server connection (slot 2)' : 'SQL Server connection');
     fillMsModal(blank ? {} : (connCache[side] || connCache.ms));
     document.getElementById('connMsSaveProfile').checked = blank;
     document.getElementById('connMsProfileName').value = '';
@@ -6078,7 +6908,7 @@ async function openConnModal(side, blank = false, panel = null, modalOwner = nul
   } else {
     document.getElementById('connPgSect').style.display = '';
     document.getElementById('connMsSect').style.display = 'none';
-    document.getElementById('connModalTitle').textContent = blank ? 'Add PostgreSQL Connection' : (isSecondary ? 'PostgreSQL Connection (Slot 2)' : 'PostgreSQL Connection');
+    document.getElementById('connModalTitle').textContent = blank ? 'Add PostgreSQL connection' : (isSecondary ? 'PostgreSQL connection (slot 2)' : 'PostgreSQL connection');
     fillPgModal(blank ? {} : (connCache[side] || connCache.pg));
     document.getElementById('connPgSaveProfile').checked = blank;
     document.getElementById('connPgProfileName').value = '';
@@ -6230,12 +7060,202 @@ function csvFilename(side) {
 }
 
 function setExportBtnsVisible(side, visible) {
-  const ids = [side + 'CopyBtn', side + 'DownloadBtn', side + 'CopyJsonBtn', side + 'DownloadJsonBtn', side + 'ChartBtn'];
+  const ids = [side + 'CopyBtn', side + 'DownloadBtn', side + 'CopyJsonBtn', side + 'DownloadJsonBtn', side + 'ChartBtn', side + 'MoreBtn', side + 'FullBtn'];
   ids.forEach(id => {
     const el = document.getElementById(id);
-    if (el) el.classList.toggle('visible', visible);
+    // While the pane is full window, keep its toggle reachable even if a re-run briefly clears the results.
+    if (el) el.classList.toggle('visible', visible || (id === side + 'FullBtn' && isResultsFullscreen(side)));
   });
 }
+
+// ── Full-window results ───────────────────────────────────────────────────────
+// Toggles `results-fullscreen` on the pane's live .results-area (position:fixed),
+// so sorting, filters, selection, menus, resize and export keep working on the
+// same DOM. Exits via the toggle, the Close button, or Escape.
+let _resultsFs = null; // { side, area, opener }
+function isResultsFullscreen(side) { return !!_resultsFs && (side === undefined || _resultsFs.side === side); }
+function _resultsAreaFor(side) { return document.getElementById(side + 'Results')?.closest('.results-area') || null; }
+function _syncResultsFsButton(side, active) {
+  const btn = document.getElementById(side + 'FullBtn'); if (!btn) return;
+  const label = active ? 'Exit full window results' : 'View results full window';
+  btn.title = active ? label + ' (Esc)' : label; btn.setAttribute('aria-label', label);
+}
+function _refreshResultsLayout(area) {
+  // Virtualised tables size their row window from the scroll box; nudge them after the box changes size.
+  requestAnimationFrame(() => area.querySelectorAll('.stmt-body').forEach(body => body.dispatchEvent(new Event('scroll'))));
+}
+function openResultsFullscreen(side, opener) {
+  const area = _resultsAreaFor(side); if (!area) return false;
+  if (_resultsFs && _resultsFs.side !== side) closeResultsFullscreen({ restoreFocus: false });
+  if (_resultsFs) return true;
+  _resultsFs = { side, area, opener: opener || document.getElementById(side + 'FullBtn') };
+  area.classList.add('results-fullscreen');
+  area.setAttribute('role', 'dialog'); area.setAttribute('aria-modal', 'true');
+  area.setAttribute('aria-label', `${workspacePaneLabel(side)} results, full window`);
+  document.body.classList.add('results-fs-open');
+  _syncResultsFsButton(side, true);
+  setExportBtnsVisible(side, !!document.getElementById(side + 'CopyBtn')?.classList.contains('visible'));
+  _refreshResultsLayout(area);
+  (document.getElementById(side + 'FullCloseBtn') || area).focus?.();
+  return true;
+}
+function closeResultsFullscreen({ restoreFocus = true } = {}) {
+  const fs = _resultsFs; if (!fs) return;
+  _resultsFs = null;
+  fs.area.classList.remove('results-fullscreen');
+  fs.area.removeAttribute('role'); fs.area.removeAttribute('aria-modal'); fs.area.removeAttribute('aria-label');
+  document.body.classList.remove('results-fs-open');
+  _syncResultsFsButton(fs.side, false);
+  const hasResults = !!document.getElementById(fs.side + 'CopyBtn')?.classList.contains('visible');
+  setExportBtnsVisible(fs.side, hasResults);
+  if (fs.area.isConnected) _refreshResultsLayout(fs.area);
+  const target = fs.opener?.isConnected ? fs.opener : document.getElementById(fs.side + 'FullBtn');
+  if (restoreFocus && target && target.isConnected) target.focus();
+}
+function toggleResultsFullscreen(side, opener) {
+  if (isResultsFullscreen(side)) closeResultsFullscreen(); else openResultsFullscreen(side, opener);
+}
+function _fsOverlayBlocksKey() {
+  if ([...document.querySelectorAll('.modal-overlay')].some(el => getComputedStyle(el).display !== 'none')) return true;
+  if (document.querySelector('.app-menu:not([hidden])')) return true;
+  return !!document.getElementById('cellCtxMenu')?.classList.contains('open');
+}
+document.addEventListener('keydown', e => {
+  if (!_resultsFs) return;
+  const { area } = _resultsFs;
+  if (!area.isConnected) { closeResultsFullscreen({ restoreFocus: false }); return; }
+  if (e.key === 'Escape') {
+    if (e.defaultPrevented || e.isComposing || _fsOverlayBlocksKey()) return;
+    const stats = document.querySelector('.col-stats-popup.open');
+    e.preventDefault();
+    if (stats) { stats.classList.remove('open'); return; }
+    closeResultsFullscreen();
+  } else if (e.key === 'Tab' && !e.defaultPrevented && !_fsOverlayBlocksKey()) {
+    const focusable = [...area.querySelectorAll('button,input,select,textarea,[tabindex="0"]')].filter(el => !el.disabled && el.offsetParent !== null);
+    if (!focusable.length) return;
+    const first = focusable[0], last = focusable[focusable.length - 1], active = document.activeElement;
+    if (!area.contains(active)) { e.preventDefault(); first.focus(); }
+    else if (e.shiftKey && active === first) { e.preventDefault(); last.focus(); }
+    else if (!e.shiftKey && active === last) { e.preventDefault(); first.focus(); }
+  }
+});
+
+
+// ── Full-window query editor ──────────────────────────────────────────────────
+// Sibling of full-window results: `.editor-fullscreen` turns the pane's live
+// .editor-area (tabs, toolbar, CodeMirror, splitter, results) into a fixed
+// full-window workspace. Same DOM, so tabs, autocomplete, history, snippets,
+// held transactions and the results grid keep working. The header strip repeats
+// the target line because the panel header (and its risk spine) is covered.
+// Exits via the toggle, the Exit button, or Escape. `_editorFs` and
+// `_editorFsHeights` are declared up by renderConnectionLedger.
+const EDITOR_FS_SHARE = 0.6; // editor's share of the space under the toolbar when it opens
+function isEditorFullscreen(side) { return !!_editorFs && (side === undefined || _editorFs.side === side); }
+function _editorAreaFor(side) { return document.getElementById(side + 'SqlEditor')?.closest('.editor-area') || null; }
+function _editorFsRoom(side) {
+  // Pixels between the toolbar and the bottom of the window, minus the splitter.
+  const area = _editorAreaFor(side), wrap = document.getElementById(side + 'SqlEditor');
+  if (!area || !wrap) return 0;
+  const divider = area.querySelector('.editor-divider');
+  return area.clientHeight - wrap.offsetTop - (divider ? divider.offsetHeight : 0);
+}
+function _editorFsDefaultHeight(side) {
+  const room = _editorFsRoom(side);
+  return Math.max(EDITOR_MIN_PX, Math.min(Math.round(room * EDITOR_FS_SHARE), room - RESULTS_MIN_PX));
+}
+function _saveEditorHeight(side, height) {
+  // A height set while full window belongs to that mode only; the normal split stays as it was.
+  if (isEditorFullscreen(side)) _editorFsHeights[side] = height;
+  else localStorage.setItem(`${EDITOR_HEIGHT_KEY}:${side}`, String(height));
+}
+function _syncEditorFsButton(side, active) {
+  const btn = document.getElementById(side + 'EditorFullBtn'); if (!btn) return;
+  const label = active ? 'Exit full window editor' : 'Edit query full window';
+  btn.title = active ? label + ' (Esc)' : label;
+  btn.setAttribute('aria-label', label);
+  btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+}
+function renderEditorFsHead(side) {
+  const fs = _editorFs; if (!fs || fs.side !== side) return;
+  const target = fs.area.querySelector('.efs-target'); if (!target) return;
+  const ledger = (part) => document.getElementById(side + 'Ledger' + part);
+  const conn = ledger('Connection'), db = ledger('Database'), safety = ledger('Safety'), env = ledger('Env'), health = ledger('Health');
+  const readOnly = !!safety?.classList.contains('ledger-safe');
+  const prod = !!env?.classList.contains('ledger-prod');
+  target.innerHTML =
+    `<span class="efs-conn">${conn ? conn.innerHTML : ''}</span>` +
+    `<span class="efs-db">${esc(db?.textContent || 'No database')}</span>` +
+    `<span class="efs-health" data-state="${esc(health?.dataset.state || '')}" title="${esc(health?.title || 'Connection health')}">${esc(health?.textContent?.trim() || 'Not checked')}</span>` +
+    (readOnly ? '<span class="ledger-badge ledger-safe">Read-only</span>' : '<span class="efs-writable">Writable</span>') +
+    (prod ? '<span class="ledger-badge ledger-prod">Production</span>' : '');
+}
+function openEditorFullscreen(side, opener) {
+  const area = _editorAreaFor(side), wrap = document.getElementById(side + 'SqlEditor');
+  if (!area || !wrap) return false;
+  if (_resultsFs) closeResultsFullscreen({ restoreFocus: false });
+  if (_editorFs && _editorFs.side !== side) closeEditorFullscreen({ restoreFocus: false });
+  if (_editorFs) return true;
+  _editorFs = { side, area, wrap, opener: opener || document.getElementById(side + 'EditorFullBtn'), prevHeight: wrap.style.height };
+  area.classList.add('editor-fullscreen');
+  area.setAttribute('role', 'dialog'); area.setAttribute('aria-modal', 'true');
+  area.setAttribute('aria-label', `${workspacePaneLabel(side)} query editor, full window`);
+  document.body.classList.add('editor-fs-open');
+  _syncEditorFsButton(side, true);
+  renderEditorFsHead(side);
+  // Measured after the class lands, so the room reflects the real header, tab bar and toolbar.
+  const room = _editorFsRoom(side);
+  const height = Math.max(EDITOR_MIN_PX, Math.min(_editorFsHeights[side] || _editorFsDefaultHeight(side), room - RESULTS_MIN_PX));
+  wrap.style.height = height + 'px';
+  area.querySelector('.editor-divider')?.setAttribute('aria-valuenow', String(height));
+  const editor = editorFor(side);
+  editor?.refresh(); editor?.focus();
+  return true;
+}
+function closeEditorFullscreen({ restoreFocus = true } = {}) {
+  const fs = _editorFs; if (!fs) return;
+  _editorFs = null;
+  if (_resultsFs && fs.area.contains(_resultsFs.area)) closeResultsFullscreen({ restoreFocus: false });
+  if (fs.wrap.isConnected) _editorFsHeights[fs.side] = fs.wrap.offsetHeight || _editorFsHeights[fs.side];
+  fs.area.classList.remove('editor-fullscreen');
+  fs.area.removeAttribute('role'); fs.area.removeAttribute('aria-modal'); fs.area.removeAttribute('aria-label');
+  document.body.classList.remove('editor-fs-open');
+  _syncEditorFsButton(fs.side, false);
+  fs.wrap.style.height = fs.prevHeight; // back to the saved (or default) split
+  fs.area.querySelector('.editor-divider')?.setAttribute('aria-valuenow', String(Math.round(fs.wrap.getBoundingClientRect().height)));
+  const editor = editorFor(fs.side);
+  editor?.refresh();
+  const target = fs.opener?.isConnected ? fs.opener : document.getElementById(fs.side + 'EditorFullBtn');
+  if (restoreFocus) { if (target && target.isConnected) target.focus(); else editor?.focus(); }
+}
+function toggleEditorFullscreen(side, opener) {
+  if (isEditorFullscreen(side)) closeEditorFullscreen(); else openEditorFullscreen(side, opener);
+}
+// Escape runs in the capture phase so it sees the page before menus and the editor
+// react to the same key: something that is open gets closed first; the next Esc exits.
+document.addEventListener('keydown', e => {
+  if (e.key !== 'Escape' || !_editorFs || _resultsFs) return; // full-window results own Esc while they are open
+  const { area } = _editorFs;
+  if (!area.isConnected) { closeEditorFullscreen({ restoreFocus: false }); return; }
+  if (e.defaultPrevented || e.isComposing || _fsOverlayBlocksKey()) return;
+  if (document.querySelector('.tab-ctx-menu.open, .col-stats-popup.open')) return;
+  const popover = area.querySelector('.history-popover.open, .snippets-popover.open');
+  if (popover) { e.preventDefault(); popover.classList.remove('open'); return; }
+  if (document.activeElement?.closest?.('.tab-bar')) return; // cancelling a tab rename
+  if (typeof AC !== 'undefined' && AC.isOpen()) return;     // the editor closes its own suggestions
+  e.preventDefault();
+  closeEditorFullscreen();
+}, true);
+document.addEventListener('keydown', e => {
+  if (e.key !== 'Tab' || !_editorFs || _resultsFs || e.defaultPrevented || _fsOverlayBlocksKey()) return;
+  const { area } = _editorFs;
+  if (!area.isConnected) return;
+  const focusable = [...area.querySelectorAll('button,input,select,textarea,[tabindex="0"]')].filter(el => !el.disabled && el.offsetParent !== null);
+  if (!focusable.length) return;
+  const first = focusable[0], last = focusable[focusable.length - 1], active = document.activeElement;
+  if (!area.contains(active)) { e.preventDefault(); first.focus(); }
+  else if (e.shiftKey && active === first) { e.preventDefault(); last.focus(); }
+  else if (!e.shiftKey && active === last) { e.preventDefault(); first.focus(); }
+});
 
 // ════════════════════════════════════════════════════════════════════════════
 // Dynamic connection panels — add unlimited live connections (MSSQL or PG) as
@@ -6258,7 +7278,7 @@ function panelTemplateHTML(id) {
         </div>
         <div class="dynamic-pane-actions">
           <span class="health-dot" id="${id}Health" title="Connection health">Not checked</span>
-          <button class="btn btn-secondary btn-sm" aria-label="Toggle table browser" onclick="toggleSidebar('${id}')" title="Toggle table browser">⊞</button>
+          <button class="btn btn-secondary btn-sm" aria-label="Toggle table browser" onclick="toggleSidebar('${id}')" title="Toggle table browser"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><rect x="2.4" y="2.8" width="11.2" height="10.4" rx="1.8"/><path d="M6.2 2.8v10.4"/></svg></button>
           <button class="dynamic-pane-close" id="${id}ClosePaneBtn" type="button" aria-label="Close pane" onclick="closePanel('${id}')" title="Close pane">×</button>
         </div>
       </div>
@@ -6270,12 +7290,13 @@ function panelTemplateHTML(id) {
         <select class="pg-db-select" id="${id}ProfileSelect" onchange="connectDynamicProfile('${id}', this.value)" title="Saved connection profile"></select>
         <button class="btn btn-primary btn-sm" id="${id}ConnectBtn" onclick="openDynamicConnModal('${id}')" title="Connect or edit settings">Connect</button>
         <select class="pg-db-select dynamic-db-select" id="${id}DbSelect" onchange="onDbChange('${id}', this.value)" style="display:none" title="Database"></select>
+        <button type="button" class="btn btn-secondary btn-sm" id="${id}DbMenuBtn" aria-label="Database actions" aria-haspopup="menu" title="Database actions" onclick="showDatabaseActions(event,'${id}')" style="display:none">⋯</button>
         <div class="recent-dbs" id="${id}RecentDbs"></div>
       </div>
     </div>
     <div class="connection-ledger" id="${id}Ledger" aria-live="polite">
-      <span id="${id}LedgerEnv">STANDARD</span><span id="${id}LedgerConnection">Not connected</span>
-      <span id="${id}LedgerDatabase">No database</span><span id="${id}LedgerSafety">WRITABLE</span>
+      <span class="ledger-badge" id="${id}LedgerEnv">Standard</span><span id="${id}LedgerConnection">Not connected</span>
+      <span id="${id}LedgerDatabase">No database</span><span class="ledger-badge" id="${id}LedgerSafety">Writable</span>
       <span id="${id}LedgerHealth">Not checked</span>
     </div>
     <div class="panel-body">
@@ -6286,24 +7307,29 @@ function panelTemplateHTML(id) {
             <button class="search-clear" type="button" aria-label="Clear table search" title="Clear" onclick="clearTableSearch('${id}')">×</button>
           </div>
         </div>
-        <button class="history-btn" onclick="loadRowCounts('${id}')" title="Load row counts"># Counts</button>
+        <button class="history-btn counts-btn" onclick="loadRowCounts('${id}')" title="Load row counts"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M5.6 2.8 4.6 13.2M11.4 2.8l-1 10.4M3 6h10.2M2.8 10h10.2"/></svg><span>Row counts</span></button>
         <div class="table-list" id="${id}TableList" role="tree" aria-label="Connection objects"><div class="loading-text">Connect to begin</div></div>
       </div>
       <div class="sidebar-resize" id="${id}SidebarResize" role="separator" aria-orientation="vertical" aria-label="Resize table browser" aria-valuemin="120" aria-valuemax="500" aria-valuenow="240" tabindex="0" onkeydown="resizeByKeyboard(event,this)"></div>
       <div class="editor-area">
+        <div class="editor-fs-head"><span class="efs-target" aria-live="polite"></span><span class="efs-hint"><kbd>Esc</kbd>to exit</span><button type="button" class="btn btn-secondary btn-sm efs-close" id="${id}EditorFullCloseBtn" onclick="closeEditorFullscreen()" title="Exit full window (Esc)"><svg class="ico fs-ico-restore" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.8 6h2.4A.8.8 0 0 0 6 5.2V2.8M13.2 6h-2.4a.8.8 0 0 1-.8-.8V2.8M2.8 10h2.4a.8.8 0 0 1 .8.8v2.4M13.2 10h-2.4a.8.8 0 0 0-.8.8v2.4"/></svg><span>Exit full window</span></button></div>
         <div class="tab-bar" id="${id}TabBar" role="tablist" aria-label="Query tabs"></div>
         <div class="editor-wrapper">
           <div class="editor-toolbar">
+            <button class="btn btn-primary btn-sm run-btn" id="${id}ExecBtn" onclick="executeSide('${id}')" title="Run (Ctrl+Enter)"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 3.2v9.6L12.6 8z" fill="currentColor" stroke="none"/></svg><span>Run</span><kbd>Ctrl&nbsp;&crarr;</kbd></button>
+            <button class="btn btn-danger btn-sm" id="${id}CancelBtn" onclick="cancelSide('${id}')" style="display:none" title="Cancel running query"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><rect x="4" y="4" width="8" height="8" rx="1.5" fill="currentColor" stroke="none"/></svg><span>Cancel</span></button>
+            <i class="tb-sep" aria-hidden="true"></i>
+            <button class="history-btn" onclick="toggleHistory('${id}', event)" title="Query history"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="5.6"/><path d="M8 4.9V8l2.1 1.4"/></svg><span>History</span></button>
+            <button class="history-btn" onclick="toggleSnippets('${id}', event)" title="SQL Snippets"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M6.2 2.8c-1.5 0-1.7.9-1.7 2.2v1.2c0 .9-.5 1.5-1.5 1.8 1 .3 1.5.9 1.5 1.8V11c0 1.3.2 2.2 1.7 2.2M9.8 2.8c1.5 0 1.7.9 1.7 2.2v1.2c0 .9.5 1.5 1.5 1.8-1 .3-1.5.9-1.5 1.8V11c0 1.3-.2 2.2-1.7 2.2"/></svg><span>Snippets</span></button>
+            <i class="tb-sep" aria-hidden="true"></i>
+            <button class="history-btn" onclick="formatSql('${id}')" title="Format SQL (Shift+Ctrl+F)"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 4h11M2.5 8h7M2.5 12h9"/></svg><span>Format</span></button>
+            <label class="history-btn" title="Open SQL file"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 4.6A1.6 1.6 0 0 1 3.6 3h2.7l1.4 1.6h4.7A1.6 1.6 0 0 1 14 6.2v5.2a1.6 1.6 0 0 1-1.6 1.6H3.6A1.6 1.6 0 0 1 2 11.4z"/></svg><span>Open</span><input type="file" accept=".sql,.txt" style="display:none" onchange="openSqlFile('${id}',this)"></label>
+            <button class="history-btn" onclick="saveSqlFile('${id}')" title="Download .sql"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.6v7.2M5.2 7.2 8 10l2.8-2.8M3 13h10"/></svg><span>Save .sql</span></button>
+            <button class="history-btn" onclick="explainSide('${id}')" title="Query plan"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.2"/><path d="m10.2 10.2 3.3 3.3"/></svg><span>Explain</span></button>
+            <i class="tb-spacer" aria-hidden="true"></i>
             <span id="${id}RunBadge" class="run-badge"></span>
-            <button class="history-btn" onclick="toggleHistory('${id}', event)" title="Query history">🕒 History</button>
-            <button class="history-btn" onclick="toggleSnippets('${id}', event)" title="SQL Snippets">✂ Snippets</button>
-            <button class="history-btn" onclick="formatSql('${id}')" title="Format SQL (Shift+Ctrl+F)">⌘ Format</button>
-            <button class="history-btn" onclick="saveSqlFile('${id}')" title="Download .sql">Download .sql</button>
-            <label class="history-btn" title="Open SQL file">Open<input type="file" accept=".sql,.txt" style="display:none" onchange="openSqlFile('${id}',this)"></label>
-            <button class="history-btn" onclick="explainSide('${id}')" title="Query plan">🔎 Explain</button>
-            <button class="btn btn-primary btn-sm" id="${id}ExecBtn" onclick="executeSide('${id}')" title="Run (Ctrl+Enter)">▶ Run</button>
-            <button class="btn btn-danger btn-sm" id="${id}CancelBtn" onclick="cancelSide('${id}')" style="display:none">■ Cancel</button>
-            <button class="btn btn-danger btn-sm" onclick="clearSide('${id}')">✕ Clear</button>
+            <button class="btn btn-danger btn-sm btn-quiet" onclick="clearSide('${id}')" title="Clear the editor"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="m4.2 4.2 7.6 7.6M11.8 4.2l-7.6 7.6"/></svg><span>Clear</span></button>
+            <button class="history-btn editor-full-btn" id="${id}EditorFullBtn" type="button" aria-label="Edit query full window" aria-pressed="false" title="Edit query full window" onclick="toggleEditorFullscreen('${id}',this)"><svg class="ico fs-ico-expand" viewBox="0 0 16 16" aria-hidden="true"><path d="M6 2.8H3.6a.8.8 0 0 0-.8.8V6M10 2.8h2.4a.8.8 0 0 1 .8.8V6M6 13.2H3.6a.8.8 0 0 1-.8-.8V10M10 13.2h2.4a.8.8 0 0 0 .8-.8V10"/></svg><svg class="ico fs-ico-restore" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.8 6h2.4A.8.8 0 0 0 6 5.2V2.8M13.2 6h-2.4a.8.8 0 0 1-.8-.8V2.8M2.8 10h2.4a.8.8 0 0 1 .8.8v2.4M13.2 10h-2.4a.8.8 0 0 0-.8.8v2.4"/></svg></button>
           </div>
         </div>
         <div class="cm-editor-wrap" id="${id}SqlEditor"></div>
@@ -6318,17 +7344,15 @@ function panelTemplateHTML(id) {
             <span class="exec-time" id="${id}VisibleRange" style="font-size:11px;color:var(--text-muted)"></span>
             <span class="exec-time" id="${id}ExecTime"></span>
             <div class="find-in-results"><div class="find-wrap">
-              <input type="text" id="${id}FindInput" placeholder="🔍 find in results…" oninput="scheduleGlobalFilter('${id}',this.value)">
+              <input type="text" id="${id}FindInput" placeholder="Find in results…" oninput="scheduleGlobalFilter('${id}',this.value)">
               <button class="find-clear" type="button" aria-label="Clear result filter" onclick="clearGlobalFilter('${id}')">×</button>
             </div></div>
             <span class="cell-preview" id="${id}CellPreview"></span>
-            <button class="export-btn" id="${id}CopyBtn" onclick="copyCSV('${id}')" title="Copy CSV">⎘ CSV</button>
-            <button class="export-btn" id="${id}DownloadBtn" onclick="downloadCSV('${id}')" title="Download CSV">↓ CSV</button>
-            <button class="export-btn" id="${id}CopyJsonBtn" onclick="copyJSON('${id}')" title="Copy JSON">⎘ JSON</button>
-            <button class="export-btn" id="${id}DownloadJsonBtn" onclick="downloadJSON('${id}')" title="Download JSON">↓ JSON</button>
-            <button class="export-btn" id="${id}ChartBtn" onclick="openChart('${id}')" title="Chart these results">📊 Chart</button><button class="export-btn" type="button" aria-label="Result actions" onclick="showResultActions(event,'${id}')">⋯</button>
+            <span class="export-group" role="group" aria-label="CSV"><span class="export-label">CSV</span><button class="export-btn" id="${id}CopyBtn" onclick="copyCSV('${id}')" title="Copy as CSV" aria-label="Copy as CSV"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><rect x="5.4" y="5.4" width="7.6" height="7.6" rx="1.6"/><path d="M10.6 5.4V4.2A1.6 1.6 0 0 0 9 2.6H4.2A1.6 1.6 0 0 0 2.6 4.2V9A1.6 1.6 0 0 0 4.2 10.6h1.2"/></svg></button><button class="export-btn" id="${id}DownloadBtn" onclick="downloadCSV('${id}')" title="Download CSV" aria-label="Download CSV"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.6v7.2M5.2 7.2 8 10l2.8-2.8M3 13h10"/></svg></button></span>
+            <span class="export-group" role="group" aria-label="JSON"><span class="export-label">JSON</span><button class="export-btn" id="${id}CopyJsonBtn" onclick="copyJSON('${id}')" title="Copy as JSON" aria-label="Copy as JSON"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><rect x="5.4" y="5.4" width="7.6" height="7.6" rx="1.6"/><path d="M10.6 5.4V4.2A1.6 1.6 0 0 0 9 2.6H4.2A1.6 1.6 0 0 0 2.6 4.2V9A1.6 1.6 0 0 0 4.2 10.6h1.2"/></svg></button><button class="export-btn" id="${id}DownloadJsonBtn" onclick="downloadJSON('${id}')" title="Download JSON" aria-label="Download JSON"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.6v7.2M5.2 7.2 8 10l2.8-2.8M3 13h10"/></svg></button></span>
+            <button class="export-btn export-chart" id="${id}ChartBtn" onclick="openChart('${id}')" title="Chart these results"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 13V8.5M8 13V3.5M12.5 13V6.5"/></svg><span>Chart</span></button><button class="export-btn export-more" id="${id}MoreBtn" type="button" aria-label="Result actions" title="More result actions" onclick="showResultActions(event,'${id}')"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><circle cx="3.6" cy="8" r="1" fill="currentColor" stroke="none"/><circle cx="8" cy="8" r="1" fill="currentColor" stroke="none"/><circle cx="12.4" cy="8" r="1" fill="currentColor" stroke="none"/></svg></button><button class="export-btn export-full" id="${id}FullBtn" type="button" aria-label="View results full window" title="View results full window" onclick="toggleResultsFullscreen('${id}',this)"><svg class="ico fs-ico-expand" viewBox="0 0 16 16" aria-hidden="true"><path d="M6 2.8H3.6a.8.8 0 0 0-.8.8V6M10 2.8h2.4a.8.8 0 0 1 .8.8V6M6 13.2H3.6a.8.8 0 0 1-.8-.8V10M10 13.2h2.4a.8.8 0 0 0 .8-.8V10"/></svg><svg class="ico fs-ico-restore" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.8 6h2.4A.8.8 0 0 0 6 5.2V2.8M13.2 6h-2.4a.8.8 0 0 1-.8-.8V2.8M2.8 10h2.4a.8.8 0 0 1 .8.8v2.4M13.2 10h-2.4a.8.8 0 0 0-.8.8v2.4"/></svg></button><button class="export-btn results-fs-close" id="${id}FullCloseBtn" type="button" aria-label="Close full window results" title="Close full window (Esc)" onclick="closeResultsFullscreen()"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="m4.2 4.2 7.6 7.6M11.8 4.2l-7.6 7.6"/></svg><span>Close</span></button>
           </div>
-          <div class="results-scroll" id="${id}Results" role="tabpanel"><div class="empty-state">Connect and run a query</div></div>
+          <div class="results-scroll" id="${id}Results" role="tabpanel"><div class="empty-state"><svg class="empty-ico" viewBox="0 0 48 48" aria-hidden="true"><rect x="7" y="9" width="34" height="30" rx="4"/><path d="M7 17h34M17 17v22M7 25h34"/></svg><strong>Connect, then run a query</strong><span>Pick a connection above, write a query, then press <kbd>Ctrl</kbd> <kbd>Enter</kbd> to run it.</span></div></div>
         </div>
       </div>
     </div>
@@ -6406,6 +7430,7 @@ async function changeDynamicEngine(side, engine) {
   panelSrvType[side] = engine; readOnlyState[side] = false; state[side].db = '';
   connCache[side] = {};
   document.getElementById(side + 'DbSelect').style.display = 'none';
+  document.getElementById(side + 'DbMenuBtn').style.display = 'none';
   document.getElementById(side + 'ConnectBtn').textContent = 'Connect';
   const badge = document.getElementById(side + 'PanelBadge');
   if (badge) { badge.textContent = engine === 'ms' ? 'SQL Server' : 'PostgreSQL'; badge.className = 'db-badge ' + (engine === 'ms' ? 'ms-badge' : 'pg-badge'); }
@@ -6463,6 +7488,7 @@ async function connectDynamicProfile(side, name) {
       if (!isPaneIdentityCurrent(side, operation)) return false;
       panel.profileName = ''; panel.title = undefined; state[side].db = ''; connCache[side] = {}; readOnlyState[side] = false;
       document.getElementById(side + 'DbSelect').style.display = 'none';
+      document.getElementById(side + 'DbMenuBtn').style.display = 'none';
       savePanelLayout(); renderConnectionLedger(side);
       return true;
     });
@@ -6521,6 +7547,7 @@ async function connectDynamicPanel(side, form = null) {
     readOnlyState[side] = !!source.readOnly;
     connCache[side] = engine === 'ms' ? { server: source.server, user: source.user } : { host: source.host, port: source.port, user: source.user };
     document.getElementById(side + 'DbSelect').style.display = '';
+    document.getElementById(side + 'DbMenuBtn').style.display = '';
     document.getElementById(side + 'ConnectBtn').textContent = 'Settings';
     setPanelSrvType(side, engine);
     renderDynamicProfilePicker(side); renderConnectionLedger(side);
@@ -6550,7 +7577,7 @@ function _panelExtraKeys(id) {
     'Down':   (cm) => { if (AC.isOpen()) { AC.navigate(1);  } else return CodeMirror.Pass; },
     'Enter':  (cm) => { if (AC.isOpen()) { AC.select(); }    else return CodeMirror.Pass; },
     'Tab':    (cm) => { if (AC.isOpen()) { AC.select(); return; } cm.replaceSelection('  '); },
-    'Escape': (cm) => { if (AC.isOpen()) { AC.hide(); }      else return CodeMirror.Pass; },
+    'Esc': (cm) => { if (AC.isOpen()) { AC.hide(); }      else return CodeMirror.Pass; }, // CodeMirror 5 names the key 'Esc'
     'Ctrl-/': toggleComment,
     'Cmd-/':  toggleComment,
     'Ctrl-Enter': () => executeSideAtCursor(id),
@@ -6669,8 +7696,9 @@ function renderDynamicDatabaseError(side, error) {
   actions.append(retry, edit, copy); box.append(title, detail, actions); list.replaceChildren(box);
 }
 
-async function loadDatabasesFor(side) {
+async function loadDatabasesFor(side, { keepCurrent = false } = {}) {
   const generation = beginPaneLoad(side);
+  const previous = keepCurrent ? (document.getElementById(side + 'DbSelect')?.value || '') : '';
   try {
     const dbs = await api(srvApi(side) + '/databases');
     if (!isPaneLoadCurrent(side, generation)) return false;
@@ -6678,7 +7706,8 @@ async function loadDatabasesFor(side) {
     const sel = document.getElementById(side + 'DbSelect');
     sel.innerHTML = '<option value="">Select database…</option>' +
       dbs.map(d => `<option value="${esc(d)}">${esc(d)}</option>`).join('');
-    if (dbs[0]) { sel.value = dbs[0]; onDbChange(side, dbs[0], { initial: true }); }
+    if (previous && dbs.includes(previous)) sel.value = previous; // refresh keeps the current database
+    else if (dbs[0]) { sel.value = dbs[0]; onDbChange(side, dbs[0], { initial: true }); }
     return true;
   } catch (e) {
     if (!isPaneLoadCurrent(side, generation)) return false;
@@ -6707,6 +7736,8 @@ async function closePanel(id, { skipConfirm = false } = {}) {
     if (panel.connId) await api('/api/conn/' + panel.connId + '/disconnect', 'POST', {});
   } catch {}
   if (dynamicPanels[id] !== panel || !panel.closing) return false;
+  if (isResultsFullscreen(id)) closeResultsFullscreen({ restoreFocus: false });
+  if (isEditorFullscreen(id)) closeEditorFullscreen({ restoreFocus: false });
   const node = document.getElementById(id + 'Panel');
   if (node) {
     const prev = node.previousElementSibling;
@@ -7386,7 +8417,6 @@ function downloadJSON(side) {
 
 // ── Theme ─────────────────────────────────────────────────────────────────────
 const THEME_KEY = 'theme';
-const THEME_ICON = { dark: '🌙', light: '☀️', system: '🖥️' };
 
 function resolveTheme(pref) {
   if (pref === 'system') {
@@ -7403,7 +8433,8 @@ function applyTheme(pref) {
   if (typeof pgEditor !== 'undefined' && pgEditor) pgEditor.setOption('theme', cmTheme);
   const btn = document.getElementById('themeToggleBtn');
   if (btn) {
-    btn.textContent = THEME_ICON[pref];
+    btn.textContent = `Theme: ${pref[0].toUpperCase()}${pref.slice(1)}`;
+    btn.dataset.ico = `theme-${pref}`;
     btn.title = `Theme: ${pref} (click to cycle)`;
     btn.setAttribute('aria-label', `Theme: ${pref}`);
   }
@@ -7482,8 +8513,13 @@ function showToast(message, type = 'info', persist = false, action = null) {
   const toast = document.createElement('div');
   toast.className = `toast toast-${type}`;
   toast.setAttribute('role', type === 'error' ? 'alert' : 'status');
-  const icon = { success: '✓', error: '✕', info: '⚡' }[type] || '⚡';
-  toast.innerHTML = `<span>${icon}</span><span class="toast-msg">${esc(message)}</span>`;
+  const icons = {
+    success: '<path d="m3.6 8.4 2.9 2.9 5.9-6.4"/>',
+    error: '<circle cx="8" cy="8" r="5.8"/><path d="m6 6 4 4M10 6l-4 4"/>',
+    info: '<circle cx="8" cy="8" r="5.8"/><path d="M8 7.4v3.4M8 5.2h.01"/>',
+  };
+  const icon = `<svg class="ico" viewBox="0 0 16 16" aria-hidden="true">${icons[type] || icons.info}</svg>`;
+  toast.innerHTML = `<span class="toast-ico">${icon}</span><span class="toast-msg">${esc(message)}</span>`;
   if (action && typeof action.run === 'function' && action.label) {
     const button = document.createElement('button');
     button.type = 'button'; button.className = 'toast-action'; button.textContent = action.label;
@@ -7542,7 +8578,7 @@ function renderQueryError(side, e, query) {
     ? `<button class="err-jump" onclick="${ej}.setCursor(${jumpTarget.line},${jumpTarget.ch});${ej}.focus()">Jump to error</button>`
     : '';
   return `<div class="error-box">
-    <div class="err-row">${badge}${jumpBtn}</div>
+    <div class="err-row"><span class="err-title">Query failed</span>${badge}${jumpBtn}</div>
     <div class="err-msg">${esc(e.message)}</div>
     ${hint}
   </div>`;
@@ -7555,26 +8591,35 @@ function escAttr(s) {
   return esc(s).replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 }
 
-function fmtCell(v) {
+// Cell display. kind/tm describe the column's temporal type (optional `temporal`
+// field of a query result: { types, wallZone, sessionZone }). Display only: the
+// raw value stays in the rows and is what sort, filter, copy and export use.
+function fmtCell(v, kind, tm) {
   if (v === null || v === undefined) return '<span class="null-val">NULL</span>';
   if (typeof v === 'object') return esc(JSON.stringify(v));
   const s = String(v);
-  const gmt8 = fmtUtcToGmt8(s);
-  return esc(gmt8 !== null ? gmt8 : s);
+  const t = temporalDisplay(s, kind, tm);
+  if (t) return `<span title="${escAttr(t.title)}">${esc(t.text)}</span>`;
+  return esc(s);
 }
 
-// Convert ISO-8601 UTC strings (e.g. "2026-05-20T10:17:54.215Z") to GMT+8
-// display (e.g. "2026-05-20 18:17:54.215 +08"). Returns null for non-matches.
-// Sub-millisecond precision (e.g. .2155555) is preserved verbatim.
-function fmtUtcToGmt8(s) {
-  const m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(\.\d+)?Z$/.exec(s);
-  if (!m) return null;
-  const Y = +m[1], Mo = +m[2], D = +m[3], H = +m[4], Mi = +m[5], S = +m[6];
-  const frac = m[7] || '';
-  const t = new Date(Date.UTC(Y, Mo - 1, D, H, Mi, S) + 8 * 3600 * 1000);
-  const pad = (n) => String(n).padStart(2, '0');
-  return `${t.getUTCFullYear()}-${pad(t.getUTCMonth() + 1)}-${pad(t.getUTCDate())} ` +
-         `${pad(t.getUTCHours())}:${pad(t.getUTCMinutes())}:${pad(t.getUTCSeconds())}${frac} +08`;
+// Temporal kind (timestamp, timestamptz, date, time, timetz, datetimeoffset) of
+// column index ci, or null when the column is not temporal / not described.
+function temporalKind(tm, ci) {
+  return tm && Array.isArray(tm.types) ? (tm.types[ci] || null) : null;
+}
+function temporalKindOf(result, col) {
+  return result && result.temporal ? temporalKind(result.temporal, (result.columns || []).indexOf(col)) : null;
+}
+
+// { text, title } for a temporal cell, or null to show the raw value. Zone-less
+// kinds never get an offset; timestamptz/datetimeoffset show the session time
+// zone offset (browser zone when the server did not report one).
+function temporalDisplay(v, kind, tm) {
+  if (!kind || typeof v !== 'string' || typeof SQLConnectUX === 'undefined') return null;
+  return SQLConnectUX.formatTemporalValue(v, kind, {
+    wallZone: tm && tm.wallZone, sessionZone: tm && tm.sessionZone,
+  });
 }
 
 function valEq(a, b) {
@@ -7673,20 +8718,104 @@ function swapPanels() {
 }
 
 // ── SQL Autocomplete ────────────────────────────────────────────────────────────
-const SQL_KEYWORDS = [
-  'SELECT','FROM','WHERE','AND','OR','NOT','IN','NOT IN','LIKE','NOT LIKE',
-  'BETWEEN','IS NULL','IS NOT NULL',
-  'JOIN','INNER JOIN','LEFT JOIN','LEFT OUTER JOIN','RIGHT JOIN','FULL JOIN','CROSS JOIN','ON','USING',
-  'GROUP BY','ORDER BY','HAVING','LIMIT','OFFSET','TOP','FETCH NEXT',
-  'DISTINCT','ALL','AS','UNION','UNION ALL','INTERSECT','EXCEPT',
-  'INSERT INTO','VALUES','UPDATE','SET','DELETE FROM','WITH','EXISTS','NOT EXISTS',
-  'COUNT','SUM','AVG','MIN','MAX','COALESCE','ISNULL','NULLIF','CAST','CONVERT',
-  'CASE','WHEN','THEN','ELSE','END','OVER','PARTITION BY',
-  'ROW_NUMBER','RANK','DENSE_RANK','LEAD','LAG','FIRST_VALUE','LAST_VALUE',
-  'CONCAT','SUBSTRING','SUBSTR','LEN','LENGTH','TRIM','LTRIM','RTRIM','UPPER','LOWER','REPLACE','CHARINDEX',
-  'GETDATE','NOW','CURRENT_TIMESTAMP','DATEPART','DATEDIFF','DATEADD','EXTRACT','DATE_TRUNC',
-  'ASC','DESC','NULL','TRUE','FALSE','STRING_AGG','GROUP_CONCAT',
-];
+// Completion terms, split by engine so a PostgreSQL editor never offers T-SQL-only
+// words (and vice versa). `common` is offered to both. Within a list, order is
+// rank: earlier entries win when several share a typed prefix.
+const SQL_KEYWORDS = {
+  common: [
+    'SELECT','FROM','WHERE','AND','OR','NOT','IN','NOT IN','LIKE','NOT LIKE','ESCAPE',
+    'BETWEEN','NOT BETWEEN','IS NULL','IS NOT NULL','ANY','SOME',
+    'JOIN','INNER JOIN','LEFT JOIN','LEFT OUTER JOIN','RIGHT JOIN','RIGHT OUTER JOIN',
+    'FULL JOIN','FULL OUTER JOIN','CROSS JOIN','ON',
+    'GROUP BY','ORDER BY','HAVING','OFFSET','FETCH NEXT','ROWS ONLY','ROLLUP','CUBE','GROUPING SETS',
+    'DISTINCT','ALL','AS','UNION','UNION ALL','INTERSECT','EXCEPT',
+    'INSERT INTO','VALUES','UPDATE','SET','DELETE FROM','MERGE','WHEN MATCHED','WHEN NOT MATCHED',
+    'WITH','EXISTS','NOT EXISTS','CASE','WHEN','THEN','ELSE','END',
+    'OVER','PARTITION BY','ROWS BETWEEN','UNBOUNDED PRECEDING','UNBOUNDED FOLLOWING','CURRENT ROW','PRECEDING','FOLLOWING',
+    'ASC','DESC','NULL','TRUE','FALSE','DECLARE','COMMIT','ROLLBACK',
+    'CREATE TABLE','CREATE INDEX','CREATE UNIQUE INDEX','CREATE VIEW','ALTER TABLE','ADD CONSTRAINT','DROP COLUMN',
+    'DROP TABLE','DROP INDEX','DROP VIEW','TRUNCATE TABLE','TRUNCATE','CONSTRAINT','PRIMARY KEY','FOREIGN KEY',
+    'REFERENCES','UNIQUE','CHECK','DEFAULT','NOT NULL','CASCADE','GRANT','REVOKE',
+  ],
+  // SQL Server (T-SQL)
+  ms: [
+    'TOP','WITH TIES','GO','EXEC','EXECUTE','SELECT INTO','OUTPUT','INSERTED','DELETED',
+    'BEGIN TRAN','BEGIN TRANSACTION','COMMIT TRAN','ROLLBACK TRAN','BEGIN','IF','WHILE','RETURN','PRINT',
+    'BEGIN TRY','END TRY','BEGIN CATCH','END CATCH','THROW','RAISERROR',
+    'CROSS APPLY','OUTER APPLY','PIVOT','UNPIVOT','WITH (NOLOCK)','OPTION (RECOMPILE)',
+    'FOR JSON PATH','FOR XML PATH','IDENTITY','SET NOCOUNT ON','SET NOCOUNT OFF','USE','ADD',
+    'IF EXISTS','CREATE PROCEDURE','CREATE OR ALTER PROCEDURE','CREATE OR ALTER VIEW','CREATE OR ALTER FUNCTION',
+    'OFFSET ROWS','FETCH NEXT ROWS ONLY','NEXT VALUE FOR',
+  ],
+  // PostgreSQL
+  pg: [
+    'LIMIT','DISTINCT ON','ILIKE','NOT ILIKE','SIMILAR TO','IS DISTINCT FROM','IS NOT DISTINCT FROM','AT TIME ZONE',
+    'USING','NATURAL JOIN','LATERAL','FETCH FIRST','NULLS FIRST','NULLS LAST','FOR UPDATE','SKIP LOCKED',
+    'ON CONFLICT','ON CONFLICT DO NOTHING','DO UPDATE SET','EXCLUDED','RETURNING',
+    'WITH RECURSIVE','RECURSIVE','WINDOW','FILTER','MATERIALIZED','NOT MATERIALIZED','MERGE INTO',
+    'EXPLAIN','EXPLAIN ANALYZE','ANALYZE','VACUUM','COPY','SHOW','INTERVAL',
+    'BEGIN','START TRANSACTION','SAVEPOINT','ROLLBACK TO SAVEPOINT','RELEASE SAVEPOINT',
+    'IF EXISTS','IF NOT EXISTS','RESTRICT','ADD COLUMN','ALTER COLUMN','RENAME TO','CREATE OR REPLACE VIEW',
+    'CREATE MATERIALIZED VIEW','REFRESH MATERIALIZED VIEW','CREATE EXTENSION','CREATE SCHEMA',
+  ],
+};
+const SQL_FUNCTIONS = {
+  common: [
+    'COUNT','SUM','AVG','MIN','MAX','COALESCE','NULLIF','CAST','CURRENT_TIMESTAMP',
+    'ROW_NUMBER','RANK','DENSE_RANK','NTILE','LAG','LEAD','FIRST_VALUE','LAST_VALUE','PERCENT_RANK','CUME_DIST',
+    'STRING_AGG','CONCAT','CONCAT_WS','FORMAT','SUBSTRING','TRIM','LTRIM','RTRIM','UPPER','LOWER','REPLACE',
+    'ABS','ROUND','CEILING','FLOOR','POWER','SQRT',
+  ],
+  // SQL Server (T-SQL)
+  ms: [
+    'GETDATE','GETUTCDATE','SYSDATETIME','SYSUTCDATETIME','SYSDATETIMEOFFSET',
+    'DATEADD','DATEDIFF','DATEPART','DATENAME','DATEFROMPARTS','EOMONTH','ISDATE',
+    'LEN','DATALENGTH','CHARINDEX','PATINDEX','STUFF','REPLICATE','REVERSE','SPACE','QUOTENAME','STR','CHAR','NCHAR','ASCII','TRANSLATE',
+    'ISNULL','IIF','CHOOSE','CONVERT','TRY_CAST','TRY_CONVERT','TRY_PARSE','PARSE',
+    'STRING_SPLIT','OPENJSON','JSON_VALUE','JSON_QUERY','JSON_MODIFY','ISJSON',
+    'NEWID','NEWSEQUENTIALID','SCOPE_IDENTITY','@@ROWCOUNT','@@IDENTITY','@@ERROR','@@TRANCOUNT','@@VERSION','@@SERVERNAME',
+    'OBJECT_ID','OBJECT_NAME','DB_NAME','SCHEMA_NAME','HASHBYTES','CHECKSUM','COUNT_BIG','STDEV','VAR',
+    'SYSTEM_USER','SUSER_SNAME','USER_NAME','HOST_NAME',
+  ],
+  // PostgreSQL (lower-case, as it is conventionally written)
+  pg: [
+    'now','date_trunc','date_part','extract','age','current_date','current_time','localtimestamp','clock_timestamp',
+    'to_char','to_date','to_timestamp','to_number','make_date',
+    'array_agg','unnest','generate_series','array_length','array_to_string','string_to_array',
+    'regexp_replace','regexp_match','regexp_matches','regexp_split_to_table','split_part',
+    'length','char_length','substr','position','strpos','initcap','lpad','rpad','repeat','md5',
+    'gen_random_uuid','random','greatest','least','ceil','trunc','mod',
+    'bool_and','bool_or','mode','percentile_cont','percentile_disc',
+    'jsonb_build_object','jsonb_build_array','jsonb_agg','jsonb_array_elements','jsonb_array_elements_text',
+    'jsonb_each','jsonb_each_text','jsonb_extract_path','jsonb_extract_path_text','jsonb_set','jsonb_object_keys',
+    'jsonb_typeof','jsonb_pretty','jsonb_path_query','to_jsonb','to_json','json_agg','json_build_object','row_to_json',
+    'pg_size_pretty','pg_total_relation_size','pg_relation_size','pg_database_size',
+    'current_schema','current_user','current_database','version',
+  ],
+};
+
+// Merged, de-duplicated terms for one engine ('ms' | 'pg'): [{ label, fn }].
+const _sqlTermCache = {};
+function sqlTermsFor(engine) {
+  const eng = engine === 'ms' ? 'ms' : 'pg';
+  if (_sqlTermCache[eng]) return _sqlTermCache[eng];
+  const seen = new Set(), out = [];
+  const add = (list, fn) => list.forEach(label => {
+    const key = label.toLowerCase();
+    if (!seen.has(key)) { seen.add(key); out.push({ label, fn }); }
+  });
+  add(SQL_KEYWORDS.common, false); add(SQL_KEYWORDS[eng], false);
+  add(SQL_FUNCTIONS.common, true); add(SQL_FUNCTIONS[eng], true);
+  return (_sqlTermCache[eng] = out);
+}
+// Prefix matches for `prefix`, exact match first, then list order (keywords before
+// functions). Capped at `limit` so the dropdown stays short.
+function sqlTermMatches(engine, prefix, limit) {
+  const p = (prefix || '').toLowerCase();
+  const hits = sqlTermsFor(engine).filter(t => t.label.toLowerCase().startsWith(p));
+  const exact = hits.filter(t => t.label.toLowerCase() === p);
+  return [...exact, ...hits.filter(t => !exact.includes(t))].slice(0, limit);
+}
 
 const AC = {
   el: null, items: [], idx: -1, editor: null, word: '',
@@ -7786,7 +8915,7 @@ const AC = {
   render() {
     this.el.innerHTML = this.items.slice(0, 18).map((item, i) =>
       `<div class="ac-item${i === this.idx ? ' ac-selected' : ''}" onmousedown="AC.idx=${i};AC.select()">` +
-      `<span class="ac-badge ac-${item.type}">${item.type === 'kw' ? 'KW' : item.type === 'tbl' ? 'TBL' : 'COL'}</span>` +
+      `<span class="ac-badge ac-${item.type}">${item.type === 'kw' ? 'KW' : item.type === 'fn' ? 'FN' : item.type === 'tbl' ? 'TBL' : 'COL'}</span>` +
       `<span class="ac-label">${esc(item.label)}</span>` +
       (item.hint ? `<span class="ac-hint">${esc(item.hint)}</span>` : '') +
       `</div>`
@@ -8017,7 +9146,7 @@ function buildAcItems(word, context, side, customCols = null) {
     items.push({ type: 'tbl', label, insert, hint: null });
   };
   const addCol = c => items.push({ type: 'col', label: c.name, insert: c.name, hint: c.type });
-  const addKw  = k => items.push({ type: 'kw',  label: k, insert: k, hint: null });
+  const addKw  = k => items.push({ type: k.fn ? 'fn' : 'kw', label: k.label, insert: k.label, hint: null });
 
   if (context === 'table') {
     const usage = loadTableUsage(side);
@@ -8030,9 +9159,9 @@ function buildAcItems(word, context, side, customCols = null) {
     const prefixC = cols.filter(c => !wl || c.name.toLowerCase().startsWith(wl));
     const substrC = cols.filter(c => wl && !prefixC.includes(c) && c.name.toLowerCase().includes(wl));
     [...prefixC, ...substrC].slice(0, 12).forEach(addCol);
-    SQL_KEYWORDS.filter(k => !wl || k.toLowerCase().startsWith(wl)).slice(0, 4).forEach(addKw);
+    sqlTermMatches(srvType(side), wl, 4).forEach(addKw);
   } else {
-    SQL_KEYWORDS.filter(k => wl && k.toLowerCase().startsWith(wl)).slice(0, 6).forEach(addKw);
+    if (wl) sqlTermMatches(srvType(side), wl, 8).forEach(addKw);
     if (wl.length >= 1) {
       tables.filter(t => t.name.toLowerCase().startsWith(wl)).slice(0, 6).forEach(addTbl);
       cols.filter(c => c.name.toLowerCase().startsWith(wl)).slice(0, 6).forEach(addCol);
@@ -8457,10 +9586,11 @@ function wireCellInspector() {
         const previewId = id.startsWith('ms') ? 'msCellPreview' : 'pgCellPreview';
         const previewEl = document.getElementById(previewId);
         if (previewEl) {
+          const shown = temporalDisplay(raw, temporalKind(vs._temporal, c), vs._temporal);
           const display = raw === null || raw === undefined ? 'NULL' : typeof raw === 'object' ? JSON.stringify(raw) : String(raw);
-          previewEl.textContent = `${info.col}: ${display}`;
+          previewEl.textContent = `${info.col}: ${shown ? shown.text : display}`;
           previewEl.className = 'cell-preview has-value';
-          previewEl.title = display;
+          previewEl.title = shown ? shown.title : display;
         }
       }
       e.preventDefault(); // suppress native text selection during drag
