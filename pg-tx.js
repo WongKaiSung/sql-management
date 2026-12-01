@@ -27,6 +27,8 @@ function withTimeout(promise, ms) {
   return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
 }
 
+const { pgTemporalMeta, pgNeedsSessionZone } = require('./result-meta');
+
 function createPgTx({ Client, connPgPool, pgNeedsAutocommit, auditLog, idleTimeoutMs = 15 * 60 * 1000, maxPerConn = 5 }) {
   const ENDED_KEEP = 50;
   const CLOSE_TIMEOUT_MS = 3000;
@@ -126,12 +128,21 @@ function createPgTx({ Client, connPgPool, pgNeedsAutocommit, auditLog, idleTimeo
     for (const stmt of statements) {
       const sT = Date.now();
       const r = await client.query(stmt);
+      const durationMs = Date.now() - sT;
+      // timestamptz / timetz values are shown in the session time zone, so ask
+      // for it (only when the result has such a column).
+      let sessionZone;
+      if (pgNeedsSessionZone(r.fields)) {
+        try { sessionZone = (await client.query("SELECT current_setting('TimeZone') AS tz")).rows[0].tz; } catch {}
+      }
+      const temporal = pgTemporalMeta(r.fields, sessionZone);
       results.push({
         statement: stmt,
         columns: r.fields ? r.fields.map(f => f.name) : [],
         rows: r.rows || [],
         rowsAffected: r.rowCount ?? 0,
-        durationMs: Date.now() - sT,
+        durationMs,
+        ...(temporal ? { temporal } : {}),
       });
     }
   }

@@ -337,6 +337,95 @@
     return result;
   }
 
+  // ── Temporal display ──────────────────────────────────────────────────────
+  // Display-only formatting for date/time cells (the underlying values, sort,
+  // filter and export keep using the raw driver values). `kind` comes from the
+  // optional `temporal.types` the server sends (see result-meta.js).
+  //   timestamptz / datetimeoffset  2026-11-30 15:12:00.123+08  (offset, like pgAdmin)
+  //   timestamp / datetime*         2026-11-30 15:12:00.123     (no zone, no offset)
+  //   date                          2026-11-30
+  //   time                          15:12:00.123
+  // timetz and pg time arrive from the driver as ready-made strings; they are
+  // not touched (return null).
+  const ISO_UTC_RE = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.(\d+))?Z$/;
+  const zoneFormatters = new Map();
+
+  function zoneFormatter(zone) {
+    if (!zone || typeof zone !== 'string') return null;
+    if (zoneFormatters.has(zone)) return zoneFormatters.get(zone);
+    let fmt = null;
+    try {
+      fmt = new Intl.DateTimeFormat('en-CA', {
+        timeZone: zone, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit',
+        hour: '2-digit', minute: '2-digit', second: '2-digit',
+      });
+    } catch (e) { fmt = null; }
+    zoneFormatters.set(zone, fmt);
+    return fmt;
+  }
+
+  function browserTimeZone() {
+    try { return Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'; } catch (e) { return 'UTC'; }
+  }
+
+  // Wall-clock fields of the instant `ms` in `zone`, plus its UTC offset in minutes.
+  function zonedParts(ms, zone) {
+    const fmt = zoneFormatter(zone);
+    if (!fmt) return null;
+    const p = {};
+    fmt.formatToParts(new Date(ms)).forEach((x) => { p[x.type] = x.value; });
+    const hour = +p.hour === 24 ? 0 : +p.hour;
+    const wallAsUtc = Date.UTC(+p.year, +p.month - 1, +p.day, hour, +p.minute, +p.second);
+    return {
+      year: p.year, month: p.month, day: p.day,
+      hour: String(hour).padStart(2, '0'), minute: p.minute, second: p.second,
+      offsetMin: Math.round((wallAsUtc - Math.floor(ms / 1000) * 1000) / 60000),
+    };
+  }
+
+  // PostgreSQL style: +08, -03, +05:30 (minutes only when non-zero).
+  function formatUtcOffset(offsetMin) {
+    const sign = offsetMin < 0 ? '-' : '+';
+    const abs = Math.abs(offsetMin);
+    const hh = String(Math.floor(abs / 60)).padStart(2, '0');
+    const mm = abs % 60;
+    return sign + hh + (mm ? ':' + String(mm).padStart(2, '0') : '');
+  }
+
+  // Fraction as the driver gave it, without trailing zeros (".000" disappears).
+  function trimFraction(digits) {
+    const t = (digits || '').replace(/0+$/, '');
+    return t ? '.' + t : '';
+  }
+
+  // opts: { wallZone, sessionZone, browserZone }. Returns { text, title } or null
+  // when the value is not an ISO UTC string (caller shows it unchanged).
+  function formatTemporalValue(value, kind, opts) {
+    const m = typeof value === 'string' ? ISO_UTC_RE.exec(value) : null;
+    if (!m) return null;
+    const o = opts || {};
+    const ms = Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], +m[6]);
+    const frac = trimFraction(m[7]);
+    if (kind === 'timestamp' || kind === 'date' || kind === 'time') {
+      const p = zonedParts(ms, zoneFormatter(o.wallZone) ? o.wallZone : 'UTC');
+      if (!p) return null;
+      const dateText = p.year + '-' + p.month + '-' + p.day;
+      const timeText = p.hour + ':' + p.minute + ':' + p.second + frac;
+      if (kind === 'date') return { text: dateText, title: 'date (no time zone)' };
+      if (kind === 'time') return { text: timeText, title: 'time without time zone' };
+      return { text: dateText + ' ' + timeText, title: 'Stored without a time zone' };
+    }
+    // Instants (timestamptz, datetimeoffset, and untyped ISO strings ending in Z).
+    const useSession = !!zoneFormatter(o.sessionZone);
+    const zone = useSession ? o.sessionZone : (zoneFormatter(o.browserZone) ? o.browserZone : browserTimeZone());
+    const p = zonedParts(ms, zone);
+    if (!p) return null;
+    return {
+      text: p.year + '-' + p.month + '-' + p.day + ' ' + p.hour + ':' + p.minute + ':' + p.second + frac + formatUtcOffset(p.offsetMin),
+      title: value + '\n' + zone + (useSession ? ' (session time zone)' : ' (browser time zone)'),
+    };
+  }
+
   return {
     WORKSPACE_VERSION,
     WORKSPACE_CATEGORIES,
@@ -353,5 +442,7 @@
     workspacePaneRailState,
     planDynamicPaneClose,
     sanitizePanelLayout,
+    formatTemporalValue,
+    formatUtcOffset,
   };
 }));

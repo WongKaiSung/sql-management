@@ -124,12 +124,13 @@ test('PostgreSQL admin routes', { timeout: 60000 }, async t => {
       ['/api/pg/admin/session/terminate', { pid: 77 }],
       ['/api/pg/admin/settings/set', { name: 'work_mem', value: '64MB' }],
       ['/api/pg/admin/extension', { db: 'app', action: 'create', name: 'pg_trgm' }],
+      ['/api/pg/admin/statements/reset', { db: 'app' }],
     ];
     for (const [route, body] of writes) {
       const res = await call('POST', route, body);
       assert.equal(res.status, 403, `${route} should be refused: ${res.text}`);
     }
-    const leaked = sqlTexts().filter(sql => /CREATE DATABASE|CREATE ROLE|VACUUM|pg_terminate_backend|ALTER SYSTEM|CREATE EXTENSION/.test(sql));
+    const leaked = sqlTexts().filter(sql => /CREATE DATABASE|CREATE ROLE|VACUUM|pg_terminate_backend|ALTER SYSTEM|CREATE EXTENSION|pg_stat_statements_reset/.test(sql));
     assert.deepEqual(leaked, []);
     assert.equal((await connect(false)).status, 200);
   });
@@ -148,6 +149,22 @@ test('PostgreSQL admin routes', { timeout: 60000 }, async t => {
     const entry = sent().find(e => /pg_terminate_backend/.test(e.sql));
     assert.ok(entry, JSON.stringify(sent()));
     assert.deepEqual(entry.params, [77]);
+  });
+
+  await t.test('slow-query view reports a missing extension instead of failing', async () => {
+    clearLog();
+    const res = await call('GET', '/api/pg/admin/statements?db=app&order=reads');
+    assert.equal(res.status, 200, res.text);
+    assert.equal(res.body.available, false);
+    assert.equal(res.body.reason, 'not-installed');
+    assert.ok(sqlTexts().some(sql => /pg_extension/.test(sql)), JSON.stringify(sqlTexts()));
+  });
+
+  await t.test('resetting query statistics is a plain audited statement', async () => {
+    clearLog();
+    const res = await call('POST', '/api/pg/admin/statements/reset', { db: 'app' });
+    assert.equal(res.status, 200, res.text);
+    assert.ok(sqlTexts().includes('SELECT pg_stat_statements_reset()'), JSON.stringify(sqlTexts()));
   });
 
   await t.test('backup check reports a missing pg_dump', async () => {

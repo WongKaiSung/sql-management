@@ -132,3 +132,15 @@ test('table DDL is rebuilt from catalog rows', () => {
     '',
   ].join('\n'));
 });
+
+test('statementsSql orders by a whitelisted column and handles both column generations', () => {
+  const modern = admin.statementsSql('mean');
+  assert.match(modern, /total_exec_time/);
+  assert.match(modern, /ORDER BY mean_ms DESC/);
+  assert.match(admin.statementsSql('reads'), /ORDER BY s\.shared_blks_read DESC/);
+  assert.match(admin.statementsSql('calls', false), /s\.total_time/);
+  assert.doesNotMatch(admin.statementsSql('calls', false), /exec_time/);
+  const hostile = admin.statementsSql('1; DROP TABLE x --');
+  assert.match(hostile, /ORDER BY total_ms DESC/);
+  assert.doesNotMatch(hostile, /DROP TABLE/);
+});

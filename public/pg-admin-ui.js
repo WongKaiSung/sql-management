@@ -16,11 +16,11 @@
 
   const TABS = [
     ['dashboard', 'Dashboard'], ['databases', 'Databases'], ['roles', 'Roles'],
-    ['sessions', 'Sessions'], ['locks', 'Locks'], ['maintenance', 'Maintenance'],
+    ['sessions', 'Sessions'], ['locks', 'Locks'], ['queries', 'Queries'], ['maintenance', 'Maintenance'],
     ['indexes', 'Indexes'], ['settings', 'Settings'], ['extensions', 'Extensions'],
     ['backup', 'Backup'],
   ];
-  const PER_DB = new Set(['maintenance', 'indexes', 'extensions', 'backup']);
+  const PER_DB = new Set(['queries', 'maintenance', 'indexes', 'extensions', 'backup']);
   const LIVE = new Set(['dashboard', 'sessions', 'locks']);
   const ROLE_FLAGS = [
     ['login', 'Can log in'], ['superuser', 'Superuser'], ['createdb', 'Create databases'],
@@ -47,6 +47,15 @@
     if (v === null || v === undefined || v === '') return '—';
     const n = Number(v);
     return Number.isFinite(n) ? n.toLocaleString() : String(v);
+  }
+  function fmtMs(v) {
+    const n = Number(v);
+    if (!Number.isFinite(n)) return '—';
+    if (n < 1000) return n.toLocaleString(undefined, { maximumFractionDigits: 1 }) + ' ms';
+    const s = n / 1000;
+    if (s < 60) return s.toFixed(1) + ' s';
+    if (s < 3600) return Math.floor(s / 60) + ' min ' + Math.round(s % 60) + ' s';
+    return Math.floor(s / 3600) + ' h ' + Math.round((s % 3600) / 60) + ' min';
   }
   function fmtVal(v) {
     if (v === null || v === undefined || v === '') return '<span class="pga-no">—</span>';
@@ -246,8 +255,13 @@
       const repl = (d.replication || []).length
         ? '<div class="pga-section">Replication</div>' + `<table class="result-table pga-table"><thead><tr><th>Standby</th><th>Client</th><th>State</th><th>Sync</th><th>Write lag</th><th>Flush lag</th><th>Replay lag</th></tr></thead><tbody>${d.replication.map(r => `<tr><td>${fmtVal(r.application_name)}</td><td>${fmtVal(r.client)}</td><td>${fmtVal(r.state)}</td><td>${fmtVal(r.sync_state)}</td><td>${fmtVal(r.write_lag)}</td><td>${fmtVal(r.flush_lag)}</td><td>${fmtVal(r.replay_lag)}</td></tr>`).join('')}</tbody></table>`
         : '';
+      const slots = (d.slots || []).length
+        // Plain markup, not table(): table() repoints pga.view, which the
+        // Cancel/Terminate buttons above address their rows through.
+        ? '<div class="pga-section">Replication slots</div>' + `<table class="result-table pga-table"><thead><tr><th>Slot</th><th>Type</th><th>Database</th><th>Active</th><th>WAL retained</th></tr></thead><tbody>${d.slots.map(r => `<tr><td><b>${esc(r.slot_name)}</b>${!r.active ? tag('inactive', 'warn') : ''}</td><td>${fmtVal(r.slot_type)}</td><td>${fmtVal(r.database)}</td><td>${fmtVal(r.active)}</td><td>${r.retained_wal ? esc(r.retained_wal) + (!r.active && Number(r.retained_bytes) > 1073741824 ? tag('fills the disk', 'crit') : '') : fmtVal(null)}</td></tr>`).join('')}</tbody></table>`
+        : '';
       return `<div class="pga-tiles">${tileHtml}</div>` +
-        `<div class="pga-section">Longest-running queries</div>${long}${repl}` +
+        `<div class="pga-section">Longest-running queries</div>${long}${repl}${slots}` +
         `<div class="pga-note">${esc(s.version || '')}</div>`;
     },
   };
@@ -380,6 +394,38 @@
     },
   };
 
+  const STATEMENT_ORDERS = [['total', 'Total time'], ['mean', 'Average time'], ['max', 'Slowest call'], ['calls', 'Calls'], ['reads', 'Disk reads'], ['rows', 'Rows']];
+  VIEWS.queries = {
+    load: () => get('/statements', { db: pga.db, order: opt('order', 'total') }),
+    toolbar: () => dbPicker() + filterBox('Filter queries') +
+      `<label class="pga-check">Sort by <select data-opt="order" aria-label="Sort queries by">${STATEMENT_ORDERS.map(([k, l]) => `<option value="${k}"${k === opt('order', 'total') ? ' selected' : ''}>${l}</option>`).join('')}</select></label>` +
+      btn('resetStatements', 'Reset statistics', undefined, { danger: true }),
+    render(d) {
+      if (!d.available) {
+        const missing = d.reason === 'not-loaded';
+        return `<div class="pga-note"><b>pg_stat_statements isn't collecting data in ${esc(pga.db)}.</b><br>` +
+          (missing
+            ? 'The extension exists but the server library is not loaded. Add <code>pg_stat_statements</code> to <code>shared_preload_libraries</code> (Settings tab), restart PostgreSQL, then come back.'
+            : 'It records every distinct query with its call count and timing, which is how you find what to tune. Install it, then make sure <code>pg_stat_statements</code> is in <code>shared_preload_libraries</code> (needs one server restart).') +
+          `</div><div class="pga-form-actions" style="padding:0 14px">${missing ? '' : btn('installStatements', 'Install pg_stat_statements')}</div>`;
+      }
+      return table(d.rows, [
+        { key: 'total_ms', label: 'Total', fmt: v => esc(fmtMs(v)) },
+        { key: 'calls', label: 'Calls', fmt: fmtNum },
+        { key: 'mean_ms', label: 'Average', fmt: v => esc(fmtMs(v)) },
+        { key: 'max_ms', label: 'Slowest', fmt: v => esc(fmtMs(v)) },
+        { key: 'rows', label: 'Rows', fmt: fmtNum },
+        { key: 'cache_hit_pct', label: 'Cache hit', fmt: v => (v === null || v === undefined ? '—' : esc(v + '%') + (v < 90 ? tag('reads disk', 'warn') : '')) },
+        { key: 'reads', label: 'Disk blocks', fmt: fmtNum },
+        { key: 'user', label: 'User' },
+        { key: 'query', label: 'Query', cls: 'pga-code pga-wide' },
+      ], {
+        empty: 'No statements recorded yet.',
+        actions: (r, i) => btn('openQuery', 'Open', i, { write: false }),
+      });
+    },
+  };
+
   VIEWS.maintenance = {
     load: () => get('/tables', { db: pga.db }),
     toolbar: () => dbPicker() + filterBox('Filter tables') +
@@ -410,12 +456,14 @@
 
   VIEWS.indexes = {
     load: () => get('/indexes', { db: pga.db }),
-    toolbar: () => dbPicker() + filterBox('Filter indexes') + checkbox('unusedOnly', 'Only unused', false),
+    toolbar: () => dbPicker() + filterBox('Filter indexes') + checkbox('unusedOnly', 'Only unused', false) + checkbox('dupOnly', 'Only duplicates', false),
     render(rows) {
       const unused = r => Number(r.scans) === 0 && !r.is_unique && !r.is_primary;
-      const list = opt('unusedOnly', false) ? rows.filter(unused) : rows;
+      const dup = r => Number(r.dup_count) > 1;
+      let list = opt('unusedOnly', false) ? rows.filter(unused) : rows;
+      if (opt('dupOnly', false)) list = list.filter(dup);
       return table(list, [
-        { key: 'name', label: 'Index', fmt: (v, r) => `<b>${esc(v)}</b>${r.is_primary ? tag('primary key') : r.is_unique ? tag('unique') : ''}${unused(r) ? tag('unused', 'warn') : ''}${r.is_valid === false ? tag('invalid', 'crit') : ''}` },
+        { key: 'name', label: 'Index', fmt: (v, r) => `<b>${esc(v)}</b>${r.is_primary ? tag('primary key') : r.is_unique ? tag('unique') : ''}${unused(r) ? tag('unused', 'warn') : ''}${dup(r) ? tag('duplicate', 'warn') : ''}${r.is_valid === false ? tag('invalid', 'crit') : ''}` },
         { key: 'table', label: 'Table', fmt: (v, r) => `${esc(r.schema)}.${esc(v)}` },
         { key: 'size', label: 'Size', sort: r => Number(r.bytes) },
         { key: 'scans', label: 'Scans', fmt: fmtNum },
@@ -529,7 +577,7 @@
     sel.innerHTML = panels.map(s => `<option value="${escAttr(s)}"${s === pga.side ? ' selected' : ''}>${esc(panelLabel(s))}</option>`).join('');
     sel.hidden = panels.length < 2;
     $('pgaMeta').innerHTML = (panels.length < 2 ? esc(panelLabel(pga.side)) + ' ' : '') +
-      (readOnly() ? '<span class="pga-badge ro" title="Changes are blocked by the server for this profile">READ ONLY</span>' : '<span class="pga-badge">WRITABLE</span>');
+      (readOnly() ? '<span class="pga-badge ro" title="Changes are blocked by the server for this profile">Read-only</span>' : '<span class="pga-badge">Writable</span>');
     document.querySelectorAll('#pgAdminModal .pga-tab').forEach(b => {
       const on = b.dataset.tab === pga.tab;
       b.setAttribute('aria-selected', on ? 'true' : 'false');
@@ -749,6 +797,25 @@
       });
     },
 
+    // Queries
+    openQuery(row) {
+      const side = pga.side;
+      close();
+      openSqlTab(side, `-- ${row.calls.toLocaleString()} calls, ${fmtMs(row.mean_ms)} average, ${fmtMs(row.total_ms)} total\n${row.query}\n`, 'Slow query');
+    },
+    installStatements() {
+      change(`Install pg_stat_statements in ${pga.db}`, '/extension', { db: pga.db, action: 'create', name: 'pg_stat_statements' }, {
+        after: async () => {
+          showToast('Installed. It collects data only when pg_stat_statements is in shared_preload_libraries (restart needed once).', 'info', true);
+          await load({ quiet: true });
+        },
+      });
+    },
+    resetStatements() {
+      change(`Reset pg_stat_statements in ${pga.db}`, '/statements/reset', { db: pga.db },
+        { confirmText: 'Reset pg_stat_statements?\n\nAll collected query statistics for the whole server are discarded and collection starts again.' });
+    },
+
     // Backup
     download() {
       const params = new URLSearchParams({ db: pga.db, format: opt('format', 'plain') });
@@ -790,20 +857,21 @@
   .pga-modal select, .pga-modal input[type=search], .pga-modal input[type=text], .pga-modal input[type=number],
   .pga-modal input[type=password], .pga-modal input:not([type]) {
     background: var(--bg); color: var(--text); border: 1px solid var(--border); border-radius: 4px; padding: 3px 6px; font-size: 12px; }
-  .pga-head-meta { font-size: 11px; color: var(--text-muted); display: inline-flex; gap: 6px; align-items: center; }
-  .pga-badge { font-size: 10px; font-weight: 600; padding: 1px 6px; border-radius: 4px; border: 1px solid var(--border); color: var(--text-muted); }
-  .pga-badge.ro { color: var(--yellow); border-color: var(--yellow); }
-  .pga-tabs { display: flex; gap: 2px; padding: 0 12px; border-bottom: 1px solid var(--border); overflow-x: auto; flex-shrink: 0; }
-  .pga-tab { background: none; border: none; border-bottom: 2px solid transparent; padding: 8px 10px; font-size: 12px; color: var(--text-muted); cursor: pointer; white-space: nowrap; }
+  .pga-head-meta { font-size: 12px; color: var(--text-muted); display: inline-flex; gap: 8px; align-items: center; }
+  .pga-badge { font-size: 11px; font-weight: 600; padding: 1px 7px; border-radius: 4px; border: 1px solid var(--border); color: var(--text-muted); }
+  .pga-badge.ro { color: var(--yellow); border-color: var(--yellow); background: var(--yellow-dim); }
+  .pga-tabs { display: flex; gap: 2px; padding: 0 14px; border-bottom: 1px solid var(--border); overflow-x: auto; flex-shrink: 0; background: var(--surface-alt); }
+  .pga-tab { background: none; border: none; border-bottom: 2px solid transparent; padding: 0 10px; height: 38px; font-size: 13px; color: var(--text-muted); cursor: pointer; white-space: nowrap; }
   .pga-tab:hover { color: var(--text); }
-  .pga-tab[aria-selected="true"] { color: var(--text); border-bottom-color: var(--blue); font-weight: 600; }
-  .pga-toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 8px 12px; border-bottom: 1px solid var(--border); flex-shrink: 0; font-size: 12px; }
+  .pga-tab[aria-selected="true"] { color: var(--text); border-bottom-color: var(--pg-accent); font-weight: 600; }
+  .pga-toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; min-height: 44px; padding: 8px 14px; border-bottom: 1px solid var(--border); flex-shrink: 0; font-size: 12px; }
   .pga-toolbar input[type=search] { width: 220px; max-width: 100%; }
   .pga-check { display: inline-flex; gap: 5px; align-items: center; color: var(--text-muted); white-space: nowrap; }
   .pga-status { margin-left: auto; color: var(--blue); font-size: 12px; }
   .pga-body { flex: 1; overflow: auto; min-height: 0; padding-bottom: 12px; }
   .pga-body:focus { outline: none; }
-  .pga-count { font-size: 11px; color: var(--text-muted); padding: 6px 12px 4px; }
+  .pga-count { font-size: 11px; color: var(--text-muted); padding: 8px 14px 6px; }
+  .pga-table { margin: 0 14px; width: auto; min-width: calc(100% - 28px); border: 1px solid var(--border); }
   .pga-table td { padding: 4px 10px; border-bottom: 1px solid var(--border-soft); white-space: nowrap; max-width: 280px; overflow: hidden; text-overflow: ellipsis; vertical-align: middle; }
   .pga-table td.pga-wide { max-width: 520px; }
   .pga-table th { cursor: pointer; }
@@ -813,15 +881,15 @@
   .pga-actions { display: flex; gap: 4px; align-items: center; }
   .pga-actions .btn-sm { padding: 1px 7px; font-size: 11px; }
   .pga-rowop { font-size: 11px !important; padding: 1px 4px !important; }
-  .pga-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 10px; padding: 12px; }
-  .pga-tile { border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; background: var(--bg); min-width: 0; }
-  .pga-tile .k { font-size: 11px; color: var(--text-muted); }
-  .pga-tile .v { font-size: 20px; font-weight: 600; margin-top: 2px; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+  .pga-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 8px; padding: 14px; }
+  .pga-tile { border: 1px solid var(--border); border-radius: 6px; padding: 10px 12px 10px 14px; background: var(--bg); min-width: 0; }
+  .pga-tile .k { font-size: 12px; color: var(--text-muted); }
+  .pga-tile .v { font-size: 20px; font-weight: 650; margin-top: 4px; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; letter-spacing: -0.01em; }
   .pga-tile .s { font-size: 11px; margin-top: 2px; color: var(--text-muted); overflow-wrap: anywhere; }
-  .pga-tile.warn { border-color: var(--yellow); } .pga-tile.warn .s { color: var(--yellow); }
-  .pga-tile.crit { border-color: var(--red); } .pga-tile.crit .s { color: var(--red); }
-  .pga-section { padding: 10px 12px 0; font-size: 12px; font-weight: 600; }
-  .pga-note { padding: 8px 12px; font-size: 12px; color: var(--text-muted); }
+  .pga-tile.warn { box-shadow: inset 3px 0 0 var(--yellow); } .pga-tile.warn .s { color: var(--yellow); }
+  .pga-tile.crit { box-shadow: inset 3px 0 0 var(--red); border-color: color-mix(in srgb, var(--red) 45%, var(--border)); } .pga-tile.crit .s { color: var(--red); }
+  .pga-section { padding: 12px 14px 0; font-size: 13px; font-weight: 650; }
+  .pga-note { padding: 8px 14px; font-size: 12px; color: var(--text-muted); }
   .pga-note code { font-size: 11px; }
   .pga-warn-text { color: var(--yellow); }
   .pga-form { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 8px 12px; align-items: center; padding: 12px; max-width: 680px; font-size: 12px; border: 1px solid var(--border); border-radius: 8px; margin: 12px; background: var(--bg); }
@@ -844,12 +912,19 @@
     .pga-form { grid-template-columns: 1fr; }
   }`;
 
-  function ensureDom() {
-    if ($('pgAdminModal')) return;
+  // The admin windows share this stylesheet (the SQL Server admin reuses the
+  // pga-* classes), so it is injected on first use by either of them.
+  function ensureStyles() {
+    if ($('pgAdminStyles')) return;
     const style = document.createElement('style');
     style.id = 'pgAdminStyles';
     style.textContent = CSS;
     document.head.appendChild(style);
+  }
+
+  function ensureDom() {
+    if ($('pgAdminModal')) return;
+    ensureStyles();
     const wrap = document.createElement('div');
     wrap.innerHTML = `
     <div id="pgAdminModal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="pgAdminTitle" tabindex="-1" style="display:none">
@@ -917,6 +992,7 @@
       const key = t.dataset.opt;
       if (key === 'db') { pga.db = t.value; renderToolbar(); load(); return; }
       pga.opts[pga.tab + ':' + key] = t.type === 'checkbox' ? t.checked : t.value;
+      if (key === 'order') { load(); return; }
       renderBody();
     });
   }
@@ -978,5 +1054,5 @@
     ];
   }
 
-  window.PgAdmin = { open, close, objectMenuItems };
+  window.PgAdmin = { open, close, objectMenuItems, ensureStyles };
 })();

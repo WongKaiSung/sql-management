@@ -15,7 +15,7 @@ RUN npm ci --omit=dev
 
 # App source. public/index.html is THE UI — .dockerignore excludes the stale
 # index_FIXED.html / *.bak copies so they can never sneak into the image.
-COPY server.js pg-admin.js pg-tx.js ./
+COPY server.js pg-admin.js mssql-admin.js pg-tx.js result-meta.js ./
 COPY public ./public
 
 # Build stamp — passed in by deploy/build-image.ps1. After deploying, open

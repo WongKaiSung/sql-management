@@ -312,3 +312,41 @@ test('ux helpers attach to window in a browser-like runtime', () => {
   assert.equal(typeof browserWindow.SQLConnectUX.buildWorkspacePayload, 'function');
   assert.equal(typeof browserWindow.SQLConnectUX.sanitizePanelLayout, 'function');
 });
+
+test('formatTemporalValue shows the offset only for instants and uses the session zone', () => {
+  const { formatTemporalValue: fmt } = require('../public/ux-helpers.js');
+  const iso = '2026-11-30T07:12:00.123Z';
+  assert.equal(fmt(iso, 'timestamptz', { sessionZone: 'Asia/Kuala_Lumpur' }).text, '2026-11-30 15:12:00.123+08');
+  assert.equal(fmt(iso, 'datetimeoffset', { sessionZone: 'Asia/Kolkata' }).text, '2026-11-30 12:42:00.123+05:30');
+  assert.equal(fmt('2026-11-30T07:12:00.000Z', 'timestamptz', { sessionZone: 'UTC' }).text, '2026-11-30 07:12:00+00');
+  // pgAdmin's format for a UTC session (Etc/UTC): no space before the offset, no ".000"
+  assert.equal(fmt('2025-10-01T00:00:00.000Z', 'timestamptz', { sessionZone: 'Etc/UTC' }).text, '2025-10-01 00:00:00+00');
+  assert.equal(fmt('2026-01-29T23:55:00.000Z', 'timestamptz', { sessionZone: 'Etc/UTC' }).text, '2026-01-29 23:55:00+00');
+  assert.equal(fmt('2026-01-29T23:55:00.123Z', 'timestamptz', { sessionZone: 'Etc/UTC' }).text, '2026-01-29 23:55:00.123+00');
+  const tz = fmt(iso, 'timestamptz', { sessionZone: 'Asia/Kuala_Lumpur' });
+  assert.match(tz.title, /^2026-11-30T07:12:00\.123Z\nAsia\/Kuala_Lumpur \(session time zone\)$/, 'tooltip keeps the raw value and the region');
+  // an unknown session zone falls back to the browser zone and says so
+  assert.match(fmt(iso, 'timestamptz', { sessionZone: 'Not/AZone', browserZone: 'Asia/Tokyo' }).title, /Asia\/Tokyo \(browser time zone\)/);
+});
+
+test('formatTemporalValue shows zone-less kinds as wall-clock with no offset', () => {
+  const { formatTemporalValue: fmt } = require('../public/ux-helpers.js');
+  // pg timestamp: the driver built the Date in the Node zone (wallZone)
+  assert.equal(fmt('2026-11-30T07:12:00.120Z', 'timestamp', { wallZone: 'Asia/Kuala_Lumpur' }).text, '2026-11-30 15:12:00.12');
+  assert.equal(fmt('2026-11-29T16:00:00.000Z', 'date', { wallZone: 'Asia/Kuala_Lumpur' }).text, '2026-11-30');
+  // mssql datetime2 / time: values are the UTC reading of the wall clock
+  assert.equal(fmt('2026-11-30T15:12:00.000Z', 'timestamp', { wallZone: 'UTC' }).text, '2026-11-30 15:12:00');
+  assert.equal(fmt('1970-01-01T08:30:15.500Z', 'time', { wallZone: 'UTC' }).text, '08:30:15.5');
+  // timetz / pg time arrive as ready-made strings and are left alone
+  assert.equal(fmt('15:12:00+08', 'timetz', {}), null);
+  assert.equal(fmt('15:12:00', 'time', { wallZone: 'UTC' }), null);
+  assert.equal(fmt(42, 'timestamp', {}), null);
+});
+
+test('formatUtcOffset follows PostgreSQL style', () => {
+  const { formatUtcOffset } = require('../public/ux-helpers.js');
+  assert.equal(formatUtcOffset(480), '+08');
+  assert.equal(formatUtcOffset(330), '+05:30');
+  assert.equal(formatUtcOffset(-180), '-03');
+  assert.equal(formatUtcOffset(0), '+00');
+});

@@ -14,9 +14,21 @@ function record(sql, params) {
 
 const EMPTY = { fields: [], rows: [], rowCount: 0 };
 
+// FAKE_PG_FIXTURE (a JSON file of [{ match: "regex", rows: [...] }]) answers
+// matching statements with canned rows so the admin UI can be driven by hand.
+let fixtureCache = null;
+function answer(sql) {
+  if (fixtureCache === null) {
+    try { fixtureCache = process.env.FAKE_PG_FIXTURE ? JSON.parse(fs.readFileSync(process.env.FAKE_PG_FIXTURE, 'utf8')) : []; }
+    catch { fixtureCache = []; }
+  }
+  const hit = fixtureCache.find(f => new RegExp(f.match, 'i').test(String(sql)));
+  return hit ? { fields: [], rows: hit.rows, rowCount: hit.rows.length } : EMPTY;
+}
+
 class FakePgClient extends EventEmitter {
   constructor() { super(); this.processID = 4242; }
-  async query(sql, params) { record(sql, params); return EMPTY; }
+  async query(sql, params) { record(sql, params); return answer(sql); }
   release() {}
 }
 
@@ -29,7 +41,7 @@ class FakePgDedicatedClient extends FakePgClient {
 
 class FakePgPool extends EventEmitter {
   constructor() { super(); this.totalCount = 0; this.idleCount = 0; this.waitingCount = 0; }
-  async query(sql, params) { record(sql, params); return EMPTY; }
+  async query(sql, params) { record(sql, params); return answer(sql); }
   async connect() { return new FakePgClient(); }
   async end() {}
 }

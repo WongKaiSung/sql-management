@@ -5,8 +5,8 @@
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
-    "test": "node --test tests/ui-structure.test.js tests/ux-helpers.test.js tests/server-smoke.test.js tests/read-only-classifier.test.js tests/read-only-pg-routes.test.js tests/toast-behavior.test.js tests/pg-admin-helpers.test.js tests/pg-admin-routes.test.js tests/pg-tx-routes.test.js",
-    "check": "node --check server.js && node --check pg-admin.js && node --check pg-tx.js && node --check public/pg-admin-ui.js && node --check public/pg-tx-ui.js && node --check public/ux-helpers.js"
+    "test": "node --test tests/ui-structure.test.js tests/ux-helpers.test.js tests/server-smoke.test.js tests/read-only-classifier.test.js tests/read-only-pg-routes.test.js tests/toast-behavior.test.js tests/pg-admin-helpers.test.js tests/pg-admin-routes.test.js tests/mssql-admin-helpers.test.js tests/mssql-admin-routes.test.js tests/pg-tx-routes.test.js tests/result-meta.test.js",
+    "check": "node --check server.js && node --check pg-admin.js && node --check mssql-admin.js && node --check pg-tx.js && node --check result-meta.js && node --check public/pg-admin-ui.js && node --check public/mssql-admin-ui.js && node --check public/pg-tx-ui.js && node --check public/ux-helpers.js"
   },
   "keywords": [
     "mssql",

@@ -20,6 +20,8 @@ SQL Management is a self-hosted browser interface for working with Microsoft SQL
 - CSV and JSON copy/download, charting, and query-plan tools.
 - Paste tabular data as SQL `VALUES`, copy rows as `INSERT`, and inspect compressed values.
 - Cross-database schema diff, query cancellation, hard timeouts, and local audit logs.
+- SQL Server Admin (Tools menu): dashboard, databases with backup/log findings, sessions with blocking chains and Kill, top queries, wait statistics, index fragmentation and usage, missing indexes, backup history, and Agent jobs.
+- PostgreSQL Admin (Tools menu): dashboard with replication-slot WAL retention, databases, roles, sessions, locks, slow queries (`pg_stat_statements`), maintenance, indexes with duplicate detection, settings, extensions, and `pg_dump` backups.
 - Dark, light, and system themes.
 
 ## Requirements

@@ -8,7 +8,9 @@ const crypto = require('crypto');
 const dns = require('dns').promises;
 const pkg = require('./package.json');
 const { registerPgAdmin, pgNeedsAutocommit } = require('./pg-admin');
+const { registerMssqlAdmin } = require('./mssql-admin');
 const { createPgTx, TxConflict } = require('./pg-tx');
+const { mssqlTemporalMeta } = require('./result-meta');
 
 const WORKSTATION = os.hostname();
 
@@ -994,6 +996,12 @@ app.get('/api/mssql/pk', async (req, res) => {
 });
 
 
+// Optional `temporal` display metadata for a recordset (see result-meta.js).
+function temporalField(recordset) {
+  const temporal = mssqlTemporalMeta(recordset && recordset.columns);
+  return temporal ? { temporal } : {};
+}
+
 app.post('/api/mssql/query', async (req, res) => {
   const { query, database } = req.body;
   const ip = clientIp(req);
@@ -1060,6 +1068,7 @@ app.post('/api/mssql/query', async (req, res) => {
         rows,
         rowsAffected,
         durationMs: Date.now() - sT,
+        ...temporalField(r.recordset),
       });
     }
     res.json({ results, error: null });
@@ -1550,7 +1559,7 @@ app.post('/api/mssql2/query', async (req, res) => {
       const rows = r.recordset || [];
       const columns = r.recordset?.columns ? Object.keys(r.recordset.columns) : (rows.length > 0 ? Object.keys(rows[0]) : []);
       const rowsAffected = Array.isArray(r.rowsAffected) ? r.rowsAffected.reduce((a, b) => a + (b || 0), 0) : (r.rowsAffected ?? rows.length);
-      results.push({ statement: stmt, columns, rows, rowsAffected, durationMs: Date.now() - sT });
+      results.push({ statement: stmt, columns, rows, rowsAffected, durationMs: Date.now() - sT, ...temporalField(r.recordset) });
     }
     res.json({ results, error: null });
     auditLog({ ...auditBase, status: 'ok', statementCount: statements.length, statementResults: results.map(r => ({ rows: r.rows.length, durationMs: r.durationMs })), rows: results.reduce((n, r) => n + r.rows.length, 0), durationMs: Date.now() - t0 });
@@ -1896,7 +1905,7 @@ app.post('/api/conn/:id/query', async (req, res) => {
         const rows = r.recordset || [];
         const columns = r.recordset?.columns ? Object.keys(r.recordset.columns) : (rows.length > 0 ? Object.keys(rows[0]) : []);
         const rowsAffected = Array.isArray(r.rowsAffected) ? r.rowsAffected.reduce((a, b) => a + (b || 0), 0) : (r.rowsAffected ?? rows.length);
-        results.push({ statement: stmt, columns, rows, rowsAffected, durationMs: Date.now() - sT });
+        results.push({ statement: stmt, columns, rows, rowsAffected, durationMs: Date.now() - sT, ...temporalField(r.recordset) });
       }
       res.json({ results, error: null });
       auditLog({ ...auditBase, status: 'ok', statementCount: statements.length, rows: results.reduce((n, r) => n + r.rows.length, 0), durationMs: Date.now() - t0 });
@@ -1977,6 +1986,9 @@ app.get('/api/conn/:id/ping', async (req, res) => {
 
 // ── PostgreSQL admin (/api/pg/admin, /api/pg2/admin, /api/conn/:id/admin) ────
 registerPgAdmin(app, { connPgPool, auditLog, clientIp, getConnOr404 });
+
+// ── SQL Server admin (/api/mssql/sqlserver-admin, /api/mssql2/…, /api/conn/:id/…) ──
+registerMssqlAdmin(app, { connMssqlPool, sql, auditLog, clientIp, getConnOr404 });
 
 // ── Start ─────────────────────────────────────────────────────────────────────
 const PORT = process.env.PORT || 3000;

@@ -192,6 +192,29 @@ function buildTableDdl({ schema, name, owner, comment, columns = [], constraints
   return out.join('\n');
 }
 
+// pg_stat_statements for the current database. PostgreSQL 13 renamed
+// total_time/mean_time/max_time to *_exec_time, so the column names are a
+// parameter; the ORDER BY comes from a whitelist, never from the client.
+const STATEMENT_ORDERS = {
+  total: 'total_ms', mean: 'mean_ms', max: 'max_ms', calls: 's.calls', rows: 's.rows', reads: 's.shared_blks_read',
+};
+function statementsSql(order, modern = true) {
+  const t = modern ? 'total_exec_time' : 'total_time';
+  const m = modern ? 'mean_exec_time' : 'mean_time';
+  const x = modern ? 'max_exec_time' : 'max_time';
+  const by = STATEMENT_ORDERS[order] || STATEMENT_ORDERS.total;
+  return `
+    SELECT s.queryid::text AS queryid, r.rolname AS "user", s.calls,
+      round(s.${t}::numeric, 1)::float AS total_ms, round(s.${m}::numeric, 2)::float AS mean_ms,
+      round(s.${x}::numeric, 1)::float AS max_ms, s.rows,
+      round(100.0 * s.shared_blks_hit / nullif(s.shared_blks_hit + s.shared_blks_read, 0), 1)::float AS cache_hit_pct,
+      s.shared_blks_read AS reads, left(s.query, 2000) AS query
+    FROM pg_stat_statements s
+    JOIN pg_roles r ON r.oid = s.userid
+    WHERE s.dbid = (SELECT oid FROM pg_database WHERE datname = current_database())
+    ORDER BY ${by} DESC NULLS LAST LIMIT 50`;
+}
+
 // ── pg_dump discovery ────────────────────────────────────────────────────────
 function findPgDump() {
   if (process.env.PG_DUMP_PATH) return process.env.PG_DUMP_PATH;
@@ -233,6 +256,14 @@ const SQL = {
     SELECT application_name, client_addr::text AS client, state, sync_state,
       write_lag::text AS write_lag, flush_lag::text AS flush_lag, replay_lag::text AS replay_lag
     FROM pg_stat_replication ORDER BY application_name`,
+  slots: `
+    SELECT slot_name, slot_type, active, database, retained_bytes, pg_size_pretty(retained_bytes) AS retained_wal
+    FROM (
+      SELECT slot_name, slot_type::text AS slot_type, active, database,
+        CASE WHEN restart_lsn IS NOT NULL AND NOT pg_is_in_recovery()
+          THEN pg_wal_lsn_diff(pg_current_wal_lsn(), restart_lsn)::bigint END AS retained_bytes
+      FROM pg_replication_slots) x
+    ORDER BY retained_bytes DESC NULLS LAST, slot_name`,
   longRunning: `
     SELECT pid, usename AS user, datname AS database, state,
       date_trunc('second', now() - query_start)::text AS running_for, left(query, 300) AS query
@@ -300,7 +331,9 @@ const SQL = {
     SELECT s.schemaname AS schema, s.relname AS table, s.indexrelname AS name,
       pg_size_pretty(pg_relation_size(s.indexrelid)) AS size, pg_relation_size(s.indexrelid) AS bytes,
       s.idx_scan AS scans, i.indisunique AS is_unique, i.indisprimary AS is_primary,
-      i.indisvalid AS is_valid, pg_get_indexdef(s.indexrelid) AS definition
+      i.indisvalid AS is_valid, pg_get_indexdef(s.indexrelid) AS definition,
+      count(*) OVER (PARTITION BY i.indrelid, i.indkey::text, i.indclass::text, i.indoption::text,
+        coalesce(pg_get_expr(i.indpred, i.indrelid), ''), coalesce(pg_get_expr(i.indexprs, i.indrelid), ''))::int AS dup_count
     FROM pg_stat_user_indexes s JOIN pg_index i ON i.indexrelid = s.indexrelid
     ORDER BY pg_relation_size(s.indexrelid) DESC`,
   settings: `
@@ -426,12 +459,13 @@ function buildRouter(resolveConn, deps) {
   r.get('/overview', async (req, res) => {
     try {
       const pool = await connPgPool(req.pgConn, homeDb(req, req.query.db));
-      const [server, replication, longRunning] = await Promise.all([
+      const [server, replication, longRunning, slots] = await Promise.all([
         pool.query(SQL.overview),
         pool.query(SQL.replication).catch(() => ({ rows: [] })),
         pool.query(SQL.longRunning).catch(() => ({ rows: [] })),
+        pool.query(SQL.slots).catch(() => ({ rows: [] })),
       ]);
-      res.json({ server: server.rows[0] || null, replication: replication.rows, longRunning: longRunning.rows });
+      res.json({ server: server.rows[0] || null, replication: replication.rows, longRunning: longRunning.rows, slots: slots.rows });
     } catch (e) {
       res.status(500).json({ error: e.message, code: e.code || null });
     }
@@ -470,6 +504,33 @@ function buildRouter(resolveConn, deps) {
     const db = req.body?.db;
     write(req, res, `maintenance/${req.body?.op}`, () => buildMaintenanceSql(req.body), { db, longRunning: true });
   });
+
+  // ── Slow queries (pg_stat_statements) ──
+  // available:false is a normal answer, not an error: the extension is optional
+  // and must also be preloaded, so the UI explains how to switch it on.
+  r.get('/statements', async (req, res) => {
+    try {
+      const pool = await connPgPool(req.pgConn, homeDb(req, req.query.db));
+      const ext = await pool.query("SELECT extversion FROM pg_extension WHERE extname = 'pg_stat_statements'");
+      if (!ext.rows.length) return res.json({ available: false, reason: 'not-installed', rows: [] });
+      const order = String(req.query.order || 'total');
+      const attempt = modern => pool.query(statementsSql(order, modern));
+      let result;
+      try {
+        result = await attempt(true);
+      } catch (e) {
+        if (e.code !== '42703') throw e; // PostgreSQL 12 and older name the columns total_time / mean_time
+        result = await attempt(false);
+      }
+      res.json({ available: true, version: ext.rows[0].extversion, rows: result.rows });
+    } catch (e) {
+      // 55000: installed in this database but missing from shared_preload_libraries.
+      if (e.code === '55000') return res.json({ available: false, reason: 'not-loaded', message: e.message, rows: [] });
+      res.status(500).json({ error: e.message, code: e.code || null });
+    }
+  });
+  r.post('/statements/reset', (req, res) => write(req, res, 'statements/reset',
+    () => 'SELECT pg_stat_statements_reset()', { db: req.body?.db }));
 
   // ── Server settings ──
   r.get('/settings', (req, res) => read(req, res, SQL.settings));
@@ -632,4 +693,5 @@ module.exports = {
   buildSettingSql,
   buildExtensionSql,
   buildTableDdl,
+  statementsSql,
 };

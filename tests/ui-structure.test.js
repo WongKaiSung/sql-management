@@ -915,6 +915,39 @@ test('results bar has a full-window toggle in static and dynamic panels', () => 
   assert.match(html, /prefers-reduced-motion: reduce\) \{ \.results-area\.results-fullscreen/);
 });
 
+test('query editor has a full-window toggle in static and dynamic panels', () => {
+  const html = readHtml();
+
+  for (const id of ['msEditorFullBtn', 'pgEditorFullBtn']) assert.match(html, new RegExp(`id="${id}"`));
+  assert.match(html, /id="\$\{id\}EditorFullBtn"/);
+  assert.match(html, /id="\$\{id\}EditorFullCloseBtn"/);
+  assert.equal(count(html, /toggleEditorFullscreen\(/g) >= 4, true);
+  assert.equal(count(html, /class="editor-fs-head"/g), 3);
+  for (const fn of ['openEditorFullscreen', 'closeEditorFullscreen', 'toggleEditorFullscreen', 'renderEditorFsHead']) {
+    assert.match(html, new RegExp(`function ${fn}\\(`));
+  }
+  assert.match(html, /\.editor-area\.editor-fullscreen\s*\{/);
+  assert.match(html, /prefers-reduced-motion: reduce\) \{ \.editor-area\.editor-fullscreen/);
+  // state is declared before renderConnectionLedger can run during init
+  assert.ok(html.indexOf('let _editorFs = null') < html.indexOf('function renderConnectionLedger('));
+});
+
+test('a height set in full-window editor mode never overwrites the saved split', () => {
+  const html = readHtml();
+
+  assert.match(html, /function _saveEditorHeight\(side, height\)/);
+  assert.equal(count(html, /localStorage\.setItem\(`\$\{EDITOR_HEIGHT_KEY\}:\$\{side\}`, String\((?:wrap\.offsetHeight|value|height)\)\)/g), 1);
+  // the splitter drag and the keyboard resize both go through it (the definition is the third match)
+  assert.equal(count(html, /(?<!function )_saveEditorHeight\(side,/g), 2);
+});
+
+test('CodeMirror binds the suggestion-closing key as Esc, the name CodeMirror 5 uses', () => {
+  const html = readHtml();
+
+  assert.equal(count(html, /'Esc': \(cm\) => \{ if \(AC\.isOpen\(\)\)/g), 2);
+  assert.doesNotMatch(html, /'Escape': \(cm\) => \{ if \(AC\.isOpen\(\)\)/);
+});
+
 test('result table header stays frozen: no later rule turns th back to position:relative', () => {
   const html = readHtml();
 
@@ -981,4 +1014,45 @@ test('table and database action menus expose the generated-SQL actions for every
   assert.match(html, /\{ sep: true \}, \.\.\.danger/);
   assert.match(pgAdmin, /label: 'Script TRUNCATE TABLE', danger: true/);
   assert.match(html, /\.cell-ctx-menu \[role="menuitem"\]\.danger:hover/);
+});
+
+test('result grid formats temporal cells by column type without touching raw values', () => {
+  const html = readHtml();
+  const cell = html.slice(html.indexOf('function fmtCell('), html.indexOf('function valEq('));
+
+  assert.match(cell, /function fmtCell\(v, kind, tm\)/);
+  assert.match(cell, /function temporalDisplay\(v, kind, tm\)/);
+  assert.match(cell, /SQLConnectUX\.formatTemporalValue/);
+  assert.match(cell, /title="\$\{escAttr\(t\.title\)\}"/, 'tooltip carries the raw value and region');
+  assert.doesNotMatch(html, /fmtUtcToGmt8|\+08`/, 'no hard-coded GMT+8 conversion');
+  // the per-result metadata is stored for the grid and passed to every cell
+  assert.match(html, /viewState\[subId\]\._temporal = r\.temporal \|\| null;/);
+  assert.equal(count(html, /fmtCell\(row\[c\], kinds\[ci\], tm\)/g), 2, 'plain and virtualized rows');
+  // sort and export read row values, never the formatted text
+  const exportFn = html.slice(html.indexOf('function resultsToCSV('), html.indexOf('function resultsToCSV(') + 1500);
+  assert.doesNotMatch(exportFn, /fmtCell|temporalDisplay/);
+});
+
+test('SQL Server Admin is wired into the Tools menu, the sidebar menu and the Docker image', () => {
+  const html = readHtml();
+  const ui = fs.readFileSync(path.join(root, 'public', 'mssql-admin-ui.js'), 'utf8');
+  const docker = fs.readFileSync(path.join(root, 'Dockerfile'), 'utf8');
+
+  assert.match(html, /onclick="MsAdmin\.open\(\)">SQL Server Admin</);
+  assert.ok(html.indexOf('/mssql-admin-ui.js') > html.indexOf('/pg-admin-ui.js'), 'loads after the stylesheet owner');
+  assert.match(html, /window\.MsAdmin\) items\.push\(\.\.\.MsAdmin\.objectMenuItems\(side, kind, schema, name\)\)/);
+  assert.match(docker, /COPY server\.js pg-admin\.js mssql-admin\.js /);
+
+  assert.match(ui, /window\.MsAdmin = \{ open, close, objectMenuItems \}/);
+  assert.match(ui, /srvApi\(side \|\| msa\.side\) \+ '\/sqlserver-admin'/);
+  for (const tab of ['dashboard', 'databases', 'sessions', 'queries', 'waits', 'indexes', 'missing', 'backups', 'jobs']) {
+    assert.match(ui, new RegExp(`VIEWS\\.${tab} = \\{`), `${tab} view`);
+  }
+  // Destructive changes confirm first and never run from a scripted entry.
+  assert.match(ui, /confirmText: `Kill session/);
+  assert.match(ui, /function script\(sql, title\)/);
+  // The PostgreSQL window exposes the shared stylesheet the SQL Server window reuses.
+  const pg = fs.readFileSync(path.join(root, 'public', 'pg-admin-ui.js'), 'utf8');
+  assert.match(pg, /window\.PgAdmin = \{ open, close, objectMenuItems, ensureStyles \}/);
+  assert.match(pg, /\['queries', 'Queries'\]/);
 });
