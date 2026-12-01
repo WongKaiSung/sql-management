@@ -653,7 +653,7 @@ const PG_PK_SQL = `
   SELECT a.attname AS col, array_position(i.indkey::int[], a.attnum::int) AS pos
   FROM pg_index i
   JOIN pg_attribute a ON a.attrelid = i.indrelid AND a.attnum = ANY(i.indkey)
-  WHERE i.indrelid = format('%I.%I', $1, $2)::regclass AND i.indisprimary
+  WHERE i.indrelid = format('%I.%I', $1::text, $2::text)::regclass AND i.indisprimary
   ORDER BY pos`;
 
 async function mssqlPkColumns(pool, schema, table) {
@@ -1605,7 +1605,8 @@ app.get('/api/mssql2/columns', async (req, res) => {
                 COLUMNPROPERTY(OBJECT_ID(QUOTENAME(TABLE_SCHEMA) + '.' + QUOTENAME(TABLE_NAME)), COLUMN_NAME, 'IsIdentity') AS IS_IDENTITY,
                 COLUMNPROPERTY(OBJECT_ID(QUOTENAME(TABLE_SCHEMA) + '.' + QUOTENAME(TABLE_NAME)), COLUMN_NAME, 'IsComputed') AS IS_COMPUTED
               FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA = @schema AND TABLE_NAME = @table ORDER BY ORDINAL_POSITION`);
-    res.json(r.recordset.map(row => ({ name: row.COLUMN_NAME, type: formatMssqlType(row.DATA_TYPE, row.CHARACTER_MAXIMUM_LENGTH, row.NUMERIC_PRECISION, row.NUMERIC_SCALE), identity: row.IS_IDENTITY === 1 || row.IS_COMPUTED === 1 })));
+    const fks = await mssqlFkMap(pool, schema || 'dbo', table);
+    res.json(r.recordset.map(row => ({ name: row.COLUMN_NAME, type: formatMssqlType(row.DATA_TYPE, row.CHARACTER_MAXIMUM_LENGTH, row.NUMERIC_PRECISION, row.NUMERIC_SCALE), identity: row.IS_IDENTITY === 1 || row.IS_COMPUTED === 1, fk: fks[row.COLUMN_NAME] || null })));
   } catch (e) { res.status(500).json({ error: e.message }); }
 });
 
@@ -1681,7 +1682,9 @@ app.get('/api/pg2/columns', async (req, res) => {
   if (!db || !table) return res.status(400).json({ error: 'db and table required' });
   try {
     const r = await connPgQuery(req.conns.pg2, db, { text: `SELECT column_name, data_type, character_maximum_length, numeric_precision, numeric_scale, datetime_precision, is_identity, is_generated, column_default FROM information_schema.columns WHERE table_schema = $1 AND table_name = $2 ORDER BY ordinal_position`, values: [schema || 'public', table] });
-    res.json(r.rows.map(row => ({ name: row.column_name, type: formatPgType(row.data_type, row.character_maximum_length, row.numeric_precision, row.numeric_scale, row.datetime_precision), identity: row.is_identity === 'YES' || row.is_generated === 'ALWAYS' || /^nextval\(/i.test(row.column_default || '') })));
+    const pool = await connPgPool(req.conns.pg2, db);
+    const fks = await pgFkMap(pool, schema || 'public', table);
+    res.json(r.rows.map(row => ({ name: row.column_name, type: formatPgType(row.data_type, row.character_maximum_length, row.numeric_precision, row.numeric_scale, row.datetime_precision), identity: row.is_identity === 'YES' || row.is_generated === 'ALWAYS' || /^nextval\(/i.test(row.column_default || ''), fk: fks[row.column_name] || null })));
   } catch (e) { res.status(500).json({ error: e.message }); }
 });
 

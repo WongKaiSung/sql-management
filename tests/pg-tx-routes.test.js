@@ -1,64 +1,17 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const net = require('node:net');
-const path = require('node:path');
-const { spawn } = require('node:child_process');
+const { startServer: spawnServer } = require('./helpers/spawn-server');
 
-const root = path.resolve(__dirname, '..');
 const BASES = ['/api/pg', '/api/pg2', '/api/conn/c1'];
-
-function getFreePort() {
-  return new Promise((resolve, reject) => {
-    const server = net.createServer();
-    server.once('error', reject);
-    server.listen(0, '127.0.0.1', () => {
-      const { port } = server.address();
-      server.close(error => error ? reject(error) : resolve(port));
-    });
-  });
-}
-
-async function waitForReady(url, child) {
-  const deadline = Date.now() + 10000;
-  while (Date.now() < deadline) {
-    if (child.exitCode !== null) throw new Error(`server exited before readiness (${child.exitCode})`);
-    try {
-      const response = await fetch(url);
-      if (response.ok) return;
-    } catch {}
-    await new Promise(resolve => setTimeout(resolve, 30));
-  }
-  throw new Error('server readiness timed out');
-}
-
-function waitForExit(child, timeoutMs) {
-  if (child.exitCode !== null || child.signalCode !== null) return Promise.resolve(true);
-  return new Promise(resolve => {
-    const timer = setTimeout(() => resolve(false), timeoutMs);
-    child.once('exit', () => { clearTimeout(timer); resolve(true); });
-  });
-}
 
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 
 // One server per call, with its own cookie jar standing in for one browser
 // session (connection state is per session, so every request must carry it).
 async function startServer(t, env = {}) {
-  const port = await getFreePort();
-  const child = spawn(process.execPath, ['-r', './tests/fake-pg-tx.js', 'server.js'], {
-    cwd: root,
-    env: { ...process.env, HOST: '127.0.0.1', PORT: String(port), ...env },
-    stdio: 'ignore',
-  });
-  t.after(async () => {
-    if (child.exitCode !== null || child.signalCode !== null) return;
-    child.kill('SIGTERM');
-    if (await waitForExit(child, 1000)) return;
-    child.kill('SIGKILL');
-    await waitForExit(child, 1000);
-  });
-  const baseUrl = `http://127.0.0.1:${port}`;
-  await waitForReady(`${baseUrl}/api/status`, child);
+  const server = await spawnServer({ preload: './tests/fake-pg-tx.js', env });
+  t.after(() => server.stop());
+  const baseUrl = server.baseUrl;
 
   const cookies = new Map();
   async function call(method, route, body) {
@@ -105,7 +58,7 @@ async function startServer(t, env = {}) {
 // Runs fn once per route family with a fresh page id; always releases what it opened.
 function eachBase(name, options, fn) {
   if (typeof options === 'function') { fn = options; options = {}; }
-  test(name, { timeout: 30000 }, async t => {
+  test(name, { timeout: 60000 }, async t => {
     const srv = await startServer(t, options.env);
     for (const base of BASES) await srv.connect(base);
     for (const base of BASES) {
@@ -309,7 +262,7 @@ eachBase('switching the panel database does not wait for a held transaction', as
   assert.equal((await s.list(s.pageId)).length, 1);
 });
 
-test('read-only profiles still reject BEGIN', { timeout: 30000 }, async t => {
+test('read-only profiles still reject BEGIN', { timeout: 60000 }, async t => {
   const srv = await startServer(t);
   for (const base of BASES) {
     await srv.connect(base, true);

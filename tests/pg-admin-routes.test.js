@@ -1,41 +1,9 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
-const net = require('node:net');
 const os = require('node:os');
 const path = require('node:path');
-const { spawn } = require('node:child_process');
-
-const root = path.resolve(__dirname, '..');
-
-function getFreePort() {
-  return new Promise((resolve, reject) => {
-    const server = net.createServer();
-    server.once('error', reject);
-    server.listen(0, '127.0.0.1', () => {
-      const { port } = server.address();
-      server.close(error => error ? reject(error) : resolve(port));
-    });
-  });
-}
-
-async function waitForReady(url, child) {
-  const deadline = Date.now() + 15000;
-  while (Date.now() < deadline) {
-    if (child.exitCode !== null) throw new Error(`server exited before readiness (${child.exitCode})`);
-    try { if ((await fetch(url)).ok) return; } catch {}
-    await new Promise(resolve => setTimeout(resolve, 30));
-  }
-  throw new Error('server readiness timed out');
-}
-
-function waitForExit(child, timeoutMs) {
-  if (child.exitCode !== null || child.signalCode !== null) return Promise.resolve(true);
-  return new Promise(resolve => {
-    const timer = setTimeout(() => resolve(false), timeoutMs);
-    child.once('exit', () => { clearTimeout(timer); resolve(true); });
-  });
-}
+const { startServer } = require('./helpers/spawn-server');
 
 // One browser session for the whole file: connection state is keyed by cookie.
 const cookies = new Map();
@@ -59,22 +27,13 @@ async function request(baseUrl, method, route, body) {
 test('PostgreSQL admin routes', { timeout: 60000 }, async t => {
   const logDir = fs.mkdtempSync(path.join(os.tmpdir(), 'pg-admin-test-'));
   const logFile = path.join(logDir, 'sql.log');
-  const port = await getFreePort();
-  const child = spawn(process.execPath, ['-r', './tests/fake-pg-admin.js', 'server.js'], {
-    cwd: root,
-    env: { ...process.env, HOST: '127.0.0.1', PORT: String(port), FAKE_PG_LOG: logFile, PG_DUMP_PATH: path.join(logDir, 'no-such-pg_dump.exe') },
-    stdio: 'ignore',
+  t.after(() => fs.rmSync(logDir, { recursive: true, force: true }));
+  const server = await startServer({
+    preload: './tests/fake-pg-admin.js',
+    env: { FAKE_PG_LOG: logFile, PG_DUMP_PATH: path.join(logDir, 'no-such-pg_dump.exe') },
   });
-  t.after(async () => {
-    if (child.exitCode === null && child.signalCode === null) {
-      child.kill('SIGTERM');
-      if (!(await waitForExit(child, 1000))) child.kill('SIGKILL');
-    }
-    fs.rmSync(logDir, { recursive: true, force: true });
-  });
-
-  const baseUrl = `http://127.0.0.1:${port}`;
-  await waitForReady(`${baseUrl}/api/status`, child);
+  t.after(() => server.stop());
+  const baseUrl = server.baseUrl;
 
   const call = (method, route, body) => request(baseUrl, method, route, body);
   const sent = () => (fs.existsSync(logFile) ? fs.readFileSync(logFile, 'utf8') : '')

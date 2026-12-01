@@ -120,8 +120,8 @@
     bar.className = 'tx-bar';
     bar.setAttribute('role', 'status');
     bar.innerHTML = '<span class="tx-bar-text"></span>'
-      + '<button type="button" class="btn btn-primary btn-sm" data-tx="commit">Commit</button>'
-      + '<button type="button" class="btn btn-danger btn-sm" data-tx="rollback">Rollback</button>';
+      + '<button type="button" class="btn btn-primary btn-sm" data-tx="commit">' + Ico.svg('check') + 'Commit</button>'
+      + '<button type="button" class="btn btn-danger btn-sm" data-tx="rollback">' + Ico.svg('rotate-ccw') + 'Rollback</button>';
     bar.addEventListener('click', event => {
       const button = event.target.closest('button[data-tx]');
       if (button) end(side, button.dataset.tx);

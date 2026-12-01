@@ -15,10 +15,10 @@
   'use strict';
 
   const TABS = [
-    ['dashboard', 'Dashboard'], ['databases', 'Databases'], ['roles', 'Roles'],
-    ['sessions', 'Sessions'], ['locks', 'Locks'], ['queries', 'Queries'], ['maintenance', 'Maintenance'],
-    ['indexes', 'Indexes'], ['settings', 'Settings'], ['extensions', 'Extensions'],
-    ['backup', 'Backup'],
+    ['dashboard', 'Dashboard', 'layout-dashboard'], ['databases', 'Databases', 'database'], ['roles', 'Roles', 'users'],
+    ['sessions', 'Sessions', 'activity'], ['locks', 'Locks', 'lock'], ['queries', 'Queries', 'gauge'], ['maintenance', 'Maintenance', 'wrench'],
+    ['indexes', 'Indexes', 'key-round'], ['settings', 'Settings', 'sliders-horizontal'], ['extensions', 'Extensions', 'puzzle'],
+    ['backup', 'Backup', 'archive'],
   ];
   const PER_DB = new Set(['queries', 'maintenance', 'indexes', 'extensions', 'backup']);
   const LIVE = new Set(['dashboard', 'sessions', 'locks']);
@@ -36,6 +36,7 @@
 
   // ── Small helpers ──────────────────────────────────────────────────────────
   const $ = id => document.getElementById(id);
+  const statusIcon = kind => `<span class="pga-stat pga-stat-${kind}">${Ico.svg(kind === 'crit' ? 'octagon-x' : kind === 'ok' ? 'check' : 'triangle-alert', 'ico-sm')}<span class="sr-only">${kind === 'crit' ? 'Critical' : kind === 'ok' ? 'OK' : 'Warning'}: </span></span>`;
   const qi = name => '"' + String(name).replace(/"/g, '""') + '"';
   const readOnly = () => !!readOnlyState[pga.side];
   const base = side => srvApi(side || pga.side) + '/admin';
@@ -59,7 +60,7 @@
   }
   function fmtVal(v) {
     if (v === null || v === undefined || v === '') return '<span class="pga-no">—</span>';
-    if (v === true) return '<span class="pga-yes">✓</span>';
+    if (v === true) return `<span class="pga-yes">${Ico.svg('check', 'ico-sm')}<span class="sr-only">yes</span></span>`;
     if (v === false) return '<span class="pga-no">·</span>';
     if (Array.isArray(v)) return esc(v.join(', '));
     if (typeof v === 'object') return esc(JSON.stringify(v));
@@ -100,8 +101,9 @@
     pga.view = list;
     if (!list.length) return `<div class="pga-note">${esc(q ? 'No rows match the filter.' : empty)}</div>`;
     const head = (actions ? '<th class="pga-act-col">Actions</th>' : '') + cols.map(c => {
-      const mark = sort?.key === c.key ? (sort.dir > 0 ? ' ▲' : ' ▼') : '';
-      return `<th data-act="sort" data-key="${escAttr(c.key)}" title="Sort by ${escAttr(c.label)}">${esc(c.label)}${mark}</th>`;
+      const mark = sort?.key === c.key ? `<span class="pga-sort">${Ico.svg(sort.dir > 0 ? 'arrow-up' : 'arrow-down', 'ico-sm')}</span>` : '';
+      const ariaSort = sort?.key === c.key ? ` aria-sort="${sort.dir > 0 ? 'ascending' : 'descending'}"` : '';
+      return `<th data-act="sort" data-key="${escAttr(c.key)}"${ariaSort} title="Sort by ${escAttr(c.label)}">${esc(c.label)}${mark}</th>`;
     }).join('');
     const body = list.map((r, i) => {
       const cls = rowClass ? rowClass(r) : '';
@@ -231,19 +233,19 @@
       const tiles = [
         ['PostgreSQL', s.server_version, s.in_recovery ? 'standby (read-only replica)' : 'primary'],
         ['Uptime', s.uptime, s.started_at ? 'since ' + s.started_at : ''],
-        ['Connections', `${fmtNum(s.connections)} / ${fmtNum(s.max_connections)}`, pct >= 80 ? `⚠ ${pct}% of the limit` : `${pct}% of the limit`, pct >= 90 ? 'crit' : pct >= 80 ? 'warn' : ''],
+        ['Connections', `${fmtNum(s.connections)} / ${fmtNum(s.max_connections)}`, `${pct}% of the limit`, pct >= 90 ? 'crit' : pct >= 80 ? 'warn' : ''],
         ['Active queries', fmtNum(s.active), 'running now'],
-        ['Idle in transaction', fmtNum(s.idle_in_tx), s.idle_in_tx > 0 ? '⚠ holding locks open' : 'none', s.idle_in_tx > 0 ? 'warn' : ''],
-        ['Blocked sessions', fmtNum(s.blocked), s.blocked > 0 ? '⛔ waiting on locks — see Locks' : 'none', s.blocked > 0 ? 'crit' : ''],
+        ['Idle in transaction', fmtNum(s.idle_in_tx), s.idle_in_tx > 0 ? 'holding locks open' : 'none', s.idle_in_tx > 0 ? 'warn' : ''],
+        ['Blocked sessions', fmtNum(s.blocked), s.blocked > 0 ? 'waiting on locks — see Locks' : 'none', s.blocked > 0 ? 'crit' : ''],
         ['Databases', fmtNum(s.databases), s.total_size ? 'total ' + s.total_size : ''],
-        ['Cache hit ratio', hit === null || hit === undefined ? '—' : hit + '%', hit !== null && hit !== undefined && hit < 95 ? '⚠ below 95%' : 'healthy', hit !== null && hit !== undefined && hit < 95 ? 'warn' : ''],
+        ['Cache hit ratio', hit === null || hit === undefined ? '—' : hit + '%', hit !== null && hit !== undefined && hit < 95 ? 'below 95%' : 'healthy', hit !== null && hit !== undefined && hit < 95 ? 'warn' : ''],
         ['Commits', fmtNum(s.commits), 'since stats reset'],
         ['Rollbacks', fmtNum(s.rollbacks), 'since stats reset'],
-        ['Deadlocks', fmtNum(s.deadlocks), Number(s.deadlocks) > 0 ? '⚠ since stats reset' : 'none', Number(s.deadlocks) > 0 ? 'warn' : ''],
+        ['Deadlocks', fmtNum(s.deadlocks), Number(s.deadlocks) > 0 ? 'since stats reset' : 'none', Number(s.deadlocks) > 0 ? 'warn' : ''],
         ['Signed in as', s.current_user, s.is_superuser ? 'superuser' : 'not superuser: some actions need more rights'],
       ];
       const tileHtml = tiles.map(([k, v, sub, cls]) =>
-        `<div class="pga-tile ${cls || ''}"><div class="k">${esc(k)}</div><div class="v">${esc(v ?? '—')}</div><div class="s">${esc(sub || '')}</div></div>`).join('');
+        `<div class="pga-tile ${cls || ''}"><div class="k">${esc(k)}</div><div class="v">${esc(v ?? '—')}</div><div class="s">${cls ? statusIcon(cls === 'crit' ? 'crit' : 'warn') : ''}${esc(sub || '')}</div></div>`).join('');
       const long = table(d.longRunning || [], [
         { key: 'pid', label: 'PID' }, { key: 'user', label: 'User' }, { key: 'database', label: 'Database' },
         { key: 'state', label: 'State' }, { key: 'running_for', label: 'Running for' },
@@ -331,7 +333,7 @@
       return `<label><input type="checkbox" name="${key}"${checked ? ' checked' : ''}> ${esc(label)}</label>`;
     }).join('');
     const members = editing
-      ? `<label>Member of</label><div>${(role.member_of || []).map(m => `<span class="pga-chip">${esc(m)}<button type="button" data-act="revokeRole" data-role="${escAttr(m)}" aria-label="Remove from ${escAttr(m)}"${readOnly() ? ' disabled' : ''}>✕</button></span>`).join('') || '<span class="pga-no">none</span>'}
+      ? `<label>Member of</label><div>${(role.member_of || []).map(m => `<span class="pga-chip">${esc(m)}<button type="button" data-act="revokeRole" data-role="${escAttr(m)}" aria-label="Remove from ${escAttr(m)}"${readOnly() ? ' disabled' : ''}>${Ico.svg('x', 'ico-xs')}</button></span>`).join('') || '<span class="pga-no">none</span>'}
           <div class="pga-inline"><select id="pgaGrantRole" aria-label="Role to join"><option value="">Add to role…</option>${all.filter(n => !(role.member_of || []).includes(n)).map(n => `<option>${esc(n)}</option>`).join('')}</select>${btn('grantRole', 'Add')}</div></div>`
       : `<label for="pgaRoleIn">Member of</label><select id="pgaRoleIn" name="inRoles" multiple size="4">${all.map(n => `<option>${esc(n)}</option>`).join('')}</select>`;
     return `<form class="pga-form" data-form="role">
@@ -379,7 +381,7 @@
       const list = opt('waitingOnly', false) ? rows.filter(r => !r.granted) : rows;
       return table(list, [
         { key: 'pid', label: 'PID' },
-        { key: 'granted', label: 'Granted', fmt: v => (v ? '<span class="pga-yes">✓ held</span>' : tag('waiting', 'crit')) },
+        { key: 'granted', label: 'Granted', fmt: v => (v ? `<span class="pga-yes">${Ico.svg('check', 'ico-sm')}</span> held` : tag('waiting', 'crit')) },
         { key: 'mode', label: 'Mode' }, { key: 'locktype', label: 'Lock type' },
         { key: 'relation', label: 'Relation' }, { key: 'database', label: 'Database' },
         { key: 'user', label: 'User' }, { key: 'state', label: 'State' },
@@ -492,7 +494,7 @@
       if (opt('changed', false)) list = list.filter(r => r.source !== 'default' && r.source !== 'override');
       if (opt('pending', false)) list = list.filter(r => r.pending_restart);
       const pending = rows.filter(r => r.pending_restart).length;
-      const note = `<div class="pga-note">Changes use <code>ALTER SYSTEM</code> (saved in postgresql.auto.conf) and reload the config. That needs superuser, or <code>GRANT ALTER SYSTEM</code> on PostgreSQL 15+. ${pending ? `<b class="pga-warn-text">⚠ ${pending} setting${pending === 1 ? ' waits' : 's wait'} for a server restart.</b>` : ''}</div>`;
+      const note = `<div class="pga-note">Changes use <code>ALTER SYSTEM</code> (saved in postgresql.auto.conf) and reload the config. That needs superuser, or <code>GRANT ALTER SYSTEM</code> on PostgreSQL 15+. ${pending ? `${statusIcon('warn')}<b>${pending} setting${pending === 1 ? ' waits' : 's wait'} for a server restart.</b>` : ''}</div>`;
       const CONTEXT = { postmaster: ['needs restart', 'warn'], sighup: ['reload', 'info'], internal: ['read-only', 'info'], superuser: ['superuser', 'info'] };
       return note + table(list, [
         { key: 'name', label: 'Setting', fmt: v => `<b>${esc(v)}</b>` },
@@ -539,7 +541,7 @@
       const serverMajor = parseInt(d.serverVersion);
       const tooOld = c.ok && dumpMajor && serverMajor && dumpMajor < serverMajor;
       const status = c.ok
-        ? `<div class="pga-tile ${tooOld ? 'warn' : ''}"><div class="k">pg_dump on the app server</div><div class="v" style="font-size:14px">${esc(c.version)}</div><div class="s">${tooOld ? `⚠ older than the server (PostgreSQL ${esc(d.serverVersion)}); the dump will fail. Point PG_DUMP_PATH at pg_dump ${serverMajor} or newer.` : esc(c.path)}</div></div>`
+        ? `<div class="pga-tile ${tooOld ? 'warn' : ''}"><div class="k">pg_dump on the app server</div><div class="v" style="font-size:14px">${esc(c.version)}</div><div class="s">${tooOld ? `${statusIcon('warn')}older than the server (PostgreSQL ${esc(d.serverVersion)}); the dump will fail. Point PG_DUMP_PATH at pg_dump ${serverMajor} or newer.` : esc(c.path)}</div></div>`
         : `<div class="pga-tile crit"><div class="k">pg_dump not available</div><div class="v" style="font-size:14px">Backups are off</div><div class="s">${esc(c.error || 'pg_dump not found')}</div></div>`;
       const fmt = opt('format', 'plain');
       return `<div class="pga-tiles" style="grid-template-columns:minmax(260px,640px)">${status}</div>
@@ -552,7 +554,7 @@
           </div>
           <label>Contents</label>
           <div class="pga-flags"><label><input type="checkbox" data-opt="schemaOnly"${opt('schemaOnly', false) ? ' checked' : ''}> Schema only (no data)</label></div>
-          <div class="full pga-form-actions"><button type="button" class="btn btn-primary btn-sm" data-act="download"${c.ok ? '' : ' disabled'}>⬇ Download backup</button></div>
+          <div class="full pga-form-actions"><button type="button" class="btn btn-primary btn-sm" data-act="download"${c.ok ? '' : ' disabled'}>${Ico.svg('download')}Download backup</button></div>
           <div class="full pga-no">pg_dump runs on the app server and streams the file to your browser. Large databases take a while; keep this tab open until the download finishes. Restoring isn't available here: use psql for .sql files or pg_restore for .dump files.</div>
         </form>`;
     },
@@ -860,8 +862,10 @@
   .pga-head-meta { font-size: 12px; color: var(--text-muted); display: inline-flex; gap: 8px; align-items: center; }
   .pga-badge { font-size: 11px; font-weight: 600; padding: 1px 7px; border-radius: 4px; border: 1px solid var(--border); color: var(--text-muted); }
   .pga-badge.ro { color: var(--yellow); border-color: var(--yellow); background: var(--yellow-dim); }
-  .pga-tabs { display: flex; gap: 2px; padding: 0 14px; border-bottom: 1px solid var(--border); overflow-x: auto; flex-shrink: 0; background: var(--surface-alt); }
-  .pga-tab { background: none; border: none; border-bottom: 2px solid transparent; padding: 0 10px; height: 38px; font-size: 13px; color: var(--text-muted); cursor: pointer; white-space: nowrap; }
+  .pga-tabs { display: flex; gap: 2px; padding: 0 14px; border-bottom: 1px solid var(--border); overflow-x: auto; scrollbar-width: thin; flex-shrink: 0; background: var(--surface-alt); }
+  .pga-tabs::-webkit-scrollbar { height: 6px; }
+  .pga-tabs::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+  .pga-tab { background: none; border: none; border-bottom: 2px solid transparent; padding: 0 8px; height: 38px; font-size: 13px; color: var(--text-muted); cursor: pointer; white-space: nowrap; }
   .pga-tab:hover { color: var(--text); }
   .pga-tab[aria-selected="true"] { color: var(--text); border-bottom-color: var(--pg-accent); font-weight: 600; }
   .pga-toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; min-height: 44px; padding: 8px 14px; border-bottom: 1px solid var(--border); flex-shrink: 0; font-size: 12px; }
@@ -886,12 +890,18 @@
   .pga-tile .k { font-size: 12px; color: var(--text-muted); }
   .pga-tile .v { font-size: 20px; font-weight: 650; margin-top: 4px; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; letter-spacing: -0.01em; }
   .pga-tile .s { font-size: 11px; margin-top: 2px; color: var(--text-muted); overflow-wrap: anywhere; }
-  .pga-tile.warn { box-shadow: inset 3px 0 0 var(--yellow); } .pga-tile.warn .s { color: var(--yellow); }
-  .pga-tile.crit { box-shadow: inset 3px 0 0 var(--red); border-color: color-mix(in srgb, var(--red) 45%, var(--border)); } .pga-tile.crit .s { color: var(--red); }
+  .pga-tile.warn { box-shadow: inset 3px 0 0 var(--yellow); }
+  .pga-tile.crit { box-shadow: inset 3px 0 0 var(--red); border-color: color-mix(in srgb, var(--red) 45%, var(--border)); }
   .pga-section { padding: 12px 14px 0; font-size: 13px; font-weight: 650; }
   .pga-note { padding: 8px 14px; font-size: 12px; color: var(--text-muted); }
   .pga-note code { font-size: 11px; }
-  .pga-warn-text { color: var(--yellow); }
+  .pga-stat { display: inline-flex; vertical-align: -2px; margin-right: 4px; }
+  .pga-stat-warn { color: var(--yellow); } .pga-stat-crit { color: var(--red); } .pga-stat-ok { color: var(--green); }
+  .pga-sort { display: inline-flex; vertical-align: -2px; margin-left: 4px; color: var(--blue); }
+  .pga-tab { display: inline-flex; align-items: center; gap: 6px; }
+  @media (max-width: 1100px) { .pga-tab > .ico { display: none; } }
+  .pga-yes { display: inline-flex; vertical-align: -2px; gap: 4px; }
+  .pga-chip button { display: inline-flex; }
   .pga-form { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 8px 12px; align-items: center; padding: 12px; max-width: 680px; font-size: 12px; border: 1px solid var(--border); border-radius: 8px; margin: 12px; background: var(--bg); }
   .pga-form .full { grid-column: 1 / -1; }
   .pga-form-title { font-weight: 600; font-size: 13px; }
@@ -930,16 +940,16 @@
     <div id="pgAdminModal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="pgAdminTitle" tabindex="-1" style="display:none">
       <div class="modal pga-modal">
         <div class="modal-header">
-          <h3 id="pgAdminTitle">PostgreSQL Admin</h3>
+          <h3 id="pgAdminTitle">${Ico.svg('server-cog', 'ico-lg')}PostgreSQL Admin</h3>
           <select id="pgaPanel" aria-label="PostgreSQL connection"></select>
           <span class="pga-head-meta" id="pgaMeta"></span>
           <span style="flex:1"></span>
           <label class="pga-head-meta" id="pgaLiveWrap"><input type="checkbox" id="pgaLive"> Auto-refresh every 5 s</label>
-          <button type="button" class="btn btn-secondary btn-sm" data-act="refresh">↻ Refresh</button>
-          <button type="button" class="btn btn-secondary btn-sm" data-act="close" aria-label="Close PostgreSQL admin">✕</button>
+          <button type="button" class="btn btn-secondary btn-sm" data-act="refresh">${Ico.svg('refresh-cw')}Refresh</button>
+          <button type="button" class="btn btn-secondary btn-sm" data-act="close" aria-label="Close PostgreSQL admin">${Ico.svg('x')}</button>
         </div>
         <div class="pga-tabs" role="tablist" aria-label="Admin sections">
-          ${TABS.map(([id, label]) => `<button type="button" role="tab" class="pga-tab" data-tab="${id}" aria-selected="false" aria-controls="pgaBody">${label}</button>`).join('')}
+          ${TABS.map(([id, label, icon]) => `<button type="button" role="tab" class="pga-tab" data-tab="${id}" aria-selected="false" aria-controls="pgaBody">${Ico.svg(icon, 'ico-sm')}${label}</button>`).join('')}
         </div>
         <div class="pga-toolbar" id="pgaToolbar"></div>
         <div class="pga-body" id="pgaBody" role="tabpanel" tabindex="0"></div>
@@ -1031,26 +1041,26 @@
     const target = `${qi(schema)}.${qi(name)}`;
     if (kind === 'table') {
       return [
-        { label: 'Script CREATE TABLE', act: () => scriptDdl(side, 'table', schema, name) },
-        { label: 'Script DROP TABLE', danger: true, act: () => openSqlTab(side, `DROP TABLE ${target};\n`, `DROP ${name}`) },
-        { label: 'Script TRUNCATE TABLE', danger: true, act: () => openSqlTab(side, `TRUNCATE TABLE ${target};\n`, `TRUNCATE ${name}`) },
-        { label: 'VACUUM ANALYZE', act: () => runMaintenance(side, state[side].db, 'vacuum_analyze', schema, name) },
-        { label: 'ANALYZE', act: () => runMaintenance(side, state[side].db, 'analyze', schema, name) },
-        { label: 'REINDEX', act: () => runMaintenance(side, state[side].db, 'reindex', schema, name) },
-        { label: 'Table health in PostgreSQL Admin', act: () => open({ side, tab: 'maintenance', filter: name }) },
+        { label: 'Script CREATE TABLE', icon: 'file-code', act: () => scriptDdl(side, 'table', schema, name) },
+        { label: 'Script DROP TABLE', danger: true, icon: 'trash-2', act: () => openSqlTab(side, `DROP TABLE ${target};\n`, `DROP ${name}`) },
+        { label: 'Script TRUNCATE TABLE', danger: true, icon: 'trash-2', act: () => openSqlTab(side, `TRUNCATE TABLE ${target};\n`, `TRUNCATE ${name}`) },
+        { label: 'VACUUM ANALYZE', icon: 'wrench', act: () => runMaintenance(side, state[side].db, 'vacuum_analyze', schema, name) },
+        { label: 'ANALYZE', icon: 'wrench', act: () => runMaintenance(side, state[side].db, 'analyze', schema, name) },
+        { label: 'REINDEX', icon: 'wrench', act: () => runMaintenance(side, state[side].db, 'reindex', schema, name) },
+        { label: 'Table health in PostgreSQL Admin', icon: 'server-cog', act: () => open({ side, tab: 'maintenance', filter: name }) },
       ];
     }
     if (kind === 'view') {
       return [
-        { label: 'Script CREATE VIEW', act: () => scriptDdl(side, 'view', schema, name) },
-        { label: 'Script DROP VIEW', danger: true, act: () => openSqlTab(side, `DROP VIEW ${target};\n`, `DROP ${name}`) },
+        { label: 'Script CREATE VIEW', icon: 'file-code', act: () => scriptDdl(side, 'view', schema, name) },
+        { label: 'Script DROP VIEW', danger: true, icon: 'trash-2', act: () => openSqlTab(side, `DROP VIEW ${target};\n`, `DROP ${name}`) },
       ];
     }
     const routine = kind === 'PROCEDURE' ? 'PROCEDURE' : 'FUNCTION';
     const argTypes = (params || []).filter(p => p.mode !== 'OUT').map(p => p.type).join(', ');
     return [
-      { label: `Script CREATE OR REPLACE ${routine}`, act: () => scriptDdl(side, routine, schema, name) },
-      { label: `Script DROP ${routine}`, danger: true, act: () => openSqlTab(side, `DROP ${routine} ${target}(${argTypes});\n`, `DROP ${name}`) },
+      { label: `Script CREATE OR REPLACE ${routine}`, icon: 'file-code', act: () => scriptDdl(side, routine, schema, name) },
+      { label: `Script DROP ${routine}`, danger: true, icon: 'trash-2', act: () => openSqlTab(side, `DROP ${routine} ${target}(${argTypes});\n`, `DROP ${name}`) },
     ];
   }
 
