@@ -1,42 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const net = require('node:net');
-const path = require('node:path');
-const { spawn } = require('node:child_process');
-
-const root = path.resolve(__dirname, '..');
-
-function getFreePort() {
-  return new Promise((resolve, reject) => {
-    const server = net.createServer();
-    server.once('error', reject);
-    server.listen(0, '127.0.0.1', () => {
-      const { port } = server.address();
-      server.close(error => error ? reject(error) : resolve(port));
-    });
-  });
-}
-
-async function waitForReady(url, child) {
-  const deadline = Date.now() + 10000;
-  while (Date.now() < deadline) {
-    if (child.exitCode !== null) throw new Error(`server exited before readiness (${child.exitCode})`);
-    try {
-      const response = await fetch(url);
-      if (response.ok) return;
-    } catch {}
-    await new Promise(resolve => setTimeout(resolve, 30));
-  }
-  throw new Error('server readiness timed out');
-}
-
-function waitForExit(child, timeoutMs) {
-  if (child.exitCode !== null || child.signalCode !== null) return Promise.resolve(true);
-  return new Promise(resolve => {
-    const timer = setTimeout(() => resolve(false), timeoutMs);
-    child.once('exit', () => { clearTimeout(timer); resolve(true); });
-  });
-}
+const { startServer } = require('./helpers/spawn-server');
 
 // Connection state is per browser session, so these requests must carry one
 // session cookie throughout — they stand in for a single person's browser.
@@ -61,23 +25,10 @@ async function post(baseUrl, route, body) {
   return payload;
 }
 
-test('all PostgreSQL query routes enable database read-only mode only for read-only profiles', { timeout: 30000 }, async t => {
-  const port = await getFreePort();
-  const child = spawn(process.execPath, ['-r', './tests/fake-pg-read-only.js', 'server.js'], {
-    cwd: root,
-    env: { ...process.env, HOST: '127.0.0.1', PORT: String(port) },
-    stdio: 'ignore',
-  });
-  t.after(async () => {
-    if (child.exitCode !== null || child.signalCode !== null) return;
-    child.kill('SIGTERM');
-    if (await waitForExit(child, 1000)) return;
-    child.kill('SIGKILL');
-    assert.equal(await waitForExit(child, 1000), true, 'test server should exit');
-  });
-
-  const baseUrl = `http://127.0.0.1:${port}`;
-  await waitForReady(`${baseUrl}/api/status`, child);
+test('all PostgreSQL query routes enable database read-only mode only for read-only profiles', { timeout: 60000 }, async t => {
+  const server = await startServer({ preload: './tests/fake-pg-read-only.js' });
+  t.after(() => server.stop());
+  const baseUrl = server.baseUrl;
 
   const routes = [
     {

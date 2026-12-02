@@ -17,9 +17,9 @@
   'use strict';
 
   const TABS = [
-    ['dashboard', 'Dashboard'], ['databases', 'Databases'], ['sessions', 'Sessions'],
-    ['queries', 'Top queries'], ['waits', 'Waits'], ['indexes', 'Indexes'],
-    ['missing', 'Missing indexes'], ['backups', 'Backups'], ['jobs', 'Agent jobs'],
+    ['dashboard', 'Dashboard', 'layout-dashboard'], ['databases', 'Databases', 'database'], ['sessions', 'Sessions', 'activity'],
+    ['queries', 'Top queries', 'gauge'], ['waits', 'Waits', 'hourglass'], ['indexes', 'Indexes', 'key-round'],
+    ['missing', 'Missing indexes', 'lightbulb'], ['backups', 'Backups', 'archive'], ['jobs', 'Agent jobs', 'calendar-clock'],
   ];
   const PER_DB = new Set(['indexes']);
   const LIVE = new Set(['dashboard', 'sessions']);
@@ -32,6 +32,7 @@
 
   // ── Small helpers ──────────────────────────────────────────────────────────
   const $ = id => document.getElementById(id);
+  const statusIcon = kind => `<span class="pga-stat pga-stat-${kind}">${Ico.svg(kind === 'crit' ? 'octagon-x' : kind === 'ok' ? 'check' : 'triangle-alert', 'ico-sm')}<span class="sr-only">${kind === 'crit' ? 'Critical' : kind === 'ok' ? 'OK' : 'Warning'}: </span></span>`;
   const qb = name => '[' + String(name).replace(/\]/g, ']]') + ']';
   const readOnly = () => !!readOnlyState[msa.side];
   const base = side => srvApi(side || msa.side) + '/sqlserver-admin';
@@ -46,7 +47,7 @@
   }
   function fmtVal(v) {
     if (v === null || v === undefined || v === '') return '<span class="pga-no">—</span>';
-    if (v === true) return '<span class="pga-yes">✓</span>';
+    if (v === true) return `<span class="pga-yes">${Ico.svg('check', 'ico-sm')}<span class="sr-only">yes</span></span>`;
     if (v === false) return '<span class="pga-no">·</span>';
     if (typeof v === 'object') return esc(JSON.stringify(v));
     return esc(String(v));
@@ -109,8 +110,9 @@
     msa.view = list;
     if (!list.length) return `<div class="pga-note">${esc(q ? 'No rows match the filter.' : empty)}</div>`;
     const head = (actions ? '<th class="pga-act-col">Actions</th>' : '') + cols.map(c => {
-      const mark = sort?.key === c.key ? (sort.dir > 0 ? ' ▲' : ' ▼') : '';
-      return `<th data-act="sort" data-key="${escAttr(c.key)}" title="Sort by ${escAttr(c.label)}">${esc(c.label)}${mark}</th>`;
+      const mark = sort?.key === c.key ? `<span class="pga-sort">${Ico.svg(sort.dir > 0 ? 'arrow-up' : 'arrow-down', 'ico-sm')}</span>` : '';
+      const ariaSort = sort?.key === c.key ? ` aria-sort="${sort.dir > 0 ? 'ascending' : 'descending'}"` : '';
+      return `<th data-act="sort" data-key="${escAttr(c.key)}"${ariaSort} title="Sort by ${escAttr(c.label)}">${esc(c.label)}${mark}</th>`;
     }).join('');
     const body = list.map((r, i) => {
       const cls = rowClass ? rowClass(r) : '';
@@ -220,21 +222,21 @@
         ['Uptime', known(sys.uptime_minutes) ? fmtSeconds(sys.uptime_minutes * 60) : '—', sys.started_at ? 'since ' + sys.started_at : ''],
         ['Sessions', fmtNum(c.user_sessions), 'user connections'],
         ['Running requests', fmtNum(c.active_requests), 'executing now'],
-        ['Blocked requests', fmtNum(c.blocked), c.blocked > 0 ? '⛔ waiting on locks — see Sessions' : 'none', c.blocked > 0 ? 'crit' : ''],
-        ['Idle with open transaction', fmtNum(c.idle_in_tx), c.idle_in_tx > 0 ? '⚠ holding locks open' : 'none', c.idle_in_tx > 0 ? 'warn' : ''],
+        ['Blocked requests', fmtNum(c.blocked), c.blocked > 0 ? 'waiting on locks — see Sessions' : 'none', c.blocked > 0 ? 'crit' : ''],
+        ['Idle with open transaction', fmtNum(c.idle_in_tx), c.idle_in_tx > 0 ? 'holding locks open' : 'none', c.idle_in_tx > 0 ? 'warn' : ''],
         ['Databases', fmtNum(s.databases), ''],
         ['Memory in use', known(p.memory_used_mb) ? `${fmtNum(p.memory_used_mb)} MB` : '—', known(p.memory_target_mb) ? `target ${fmtNum(p.memory_target_mb)} MB` : ''],
-        ['Page life expectancy', known(ple) ? fmtSeconds(ple) : '—', known(ple) && ple < 300 ? '⚠ under 5 min: memory pressure' : 'how long a page stays cached', known(ple) && ple < 300 ? 'warn' : ''],
-        ['Buffer cache hit ratio', known(hit) ? hit + '%' : '—', known(hit) && hit < 95 ? '⚠ below 95%' : 'healthy', known(hit) && hit < 95 ? 'warn' : ''],
-        ['Deadlocks', fmtNum(p.deadlocks), Number(p.deadlocks) > 0 ? '⚠ since restart' : 'none since restart', Number(p.deadlocks) > 0 ? 'warn' : ''],
+        ['Page life expectancy', known(ple) ? fmtSeconds(ple) : '—', known(ple) && ple < 300 ? 'under 5 min: memory pressure' : 'how long a page stays cached', known(ple) && ple < 300 ? 'warn' : ''],
+        ['Buffer cache hit ratio', known(hit) ? hit + '%' : '—', known(hit) && hit < 95 ? 'below 95%' : 'healthy', known(hit) && hit < 95 ? 'warn' : ''],
+        ['Deadlocks', fmtNum(p.deadlocks), Number(p.deadlocks) > 0 ? 'since restart' : 'none since restart', Number(p.deadlocks) > 0 ? 'warn' : ''],
         ['Batch requests', fmtNum(p.batch_requests), 'since restart'],
         ['CPU / RAM', known(sys.cpu_count) ? `${sys.cpu_count} cores` : '—', known(sys.physical_memory_mb) ? `${(sys.physical_memory_mb / 1024).toFixed(1)} GB installed` : ''],
         ['Signed in as', s.signed_in_as, s.is_sysadmin ? 'sysadmin' : 'not sysadmin: some views need VIEW SERVER STATE'],
       ];
       const tileHtml = tiles.map(([k, v, sub, cls]) =>
-        `<div class="pga-tile ${cls || ''}"><div class="k">${esc(k)}</div><div class="v">${esc(v || '—')}</div><div class="s">${esc(sub || '')}</div></div>`).join('');
+        `<div class="pga-tile ${cls || ''}"><div class="k">${esc(k)}</div><div class="v">${esc(v || '—')}</div><div class="s">${cls ? statusIcon(cls === 'crit' ? 'crit' : 'warn') : ''}${esc(sub || '')}</div></div>`).join('');
       const notes = (d.notes || []).length
-        ? `<div class="pga-note"><b class="pga-warn-text">⚠ Some live metrics are unavailable.</b> A login with <code>VIEW SERVER STATE</code> sees everything.<br>${(d.notes || []).map(n => esc(n)).join('<br>')}</div>`
+        ? `<div class="pga-note">${statusIcon('warn')}<b>Some live metrics are unavailable.</b> A login with <code>VIEW SERVER STATE</code> sees everything.<br>${(d.notes || []).map(n => esc(n)).join('<br>')}</div>`
         : '';
       const long = table(d.longRunning || [], [
         { key: 'session_id', label: 'Session' }, { key: 'user', label: 'User' }, { key: 'database', label: 'Database' },
@@ -275,7 +277,7 @@
       const worst = r => { const f = findings(r); return f.some(x => x[1] === 'crit') ? 2 : f.length ? 1 : 0; };
       return table(rows, [
         { key: 'name', label: 'Database', fmt: (v, r) => `<b>${esc(v)}</b>${r.database_id <= 4 ? tag('system') : ''}${r.state !== 'ONLINE' ? tag(r.state, 'crit') : ''}${r.is_read_only ? tag('read-only') : ''}${v === state[msa.side].db ? tag('in use by panel') : ''}` },
-        { key: 'findings', label: 'Findings', cls: 'pga-wide', sort: worst, title: r => findings(r).map(f => f[0]).join('; '), fmt: (_, r) => findings(r).map(([t, k]) => tag(t, k)).join('') || '<span class="pga-yes">✓</span>' },
+        { key: 'findings', label: 'Findings', cls: 'pga-wide', sort: worst, title: r => findings(r).map(f => f[0]).join('; '), fmt: (_, r) => findings(r).map(([t, k]) => tag(t, k)).join('') || `<span class="pga-yes">${Ico.svg('check', 'ico-sm')}<span class="sr-only">no findings</span></span>` },
         { key: 'recovery_model', label: 'Recovery' },
         { key: 'data_mb', label: 'Data', fmt: v => esc(fmtMb(v)) },
         { key: 'log_mb', label: 'Log', fmt: v => esc(fmtMb(v)) },
@@ -376,7 +378,7 @@
       const top = Math.max(1, ...rows.map(r => Number(r.pct) || 0));
       const signal = rows.reduce((a, r) => a + Number(r.signal_ms || 0), 0);
       const sigPct = total ? Math.round((100 * signal) / total) : 0;
-      const note = `<div class="pga-note">Cumulative since the last restart (or stats clear), with idle background waits removed. Signal waits are ${sigPct}% of these${sigPct > 25 ? ' <b class="pga-warn-text">⚠ over 25% suggests CPU pressure</b>' : ''}.</div>`;
+      const note = `<div class="pga-note">Cumulative since the last restart (or stats clear), with idle background waits removed. Signal waits are ${sigPct}% of these${sigPct > 25 ? ` ${statusIcon('warn')}<b>over 25% suggests CPU pressure</b>` : ''}.</div>`;
       return note + table(rows, [
         { key: 'wait_type', label: 'Wait type', fmt: v => `<b>${esc(v)}</b>` },
         { key: 'pct', label: 'Share', fmt: v => `<span class="msa-bar" title="${escAttr(v + '%')}"><i style="width:${Math.min(100, (100 * (Number(v) || 0)) / top)}%"></i></span> ${esc(v)}%` },
@@ -659,16 +661,16 @@
     <div id="msAdminModal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="msAdminTitle" tabindex="-1" style="display:none">
       <div class="modal pga-modal">
         <div class="modal-header">
-          <h3 id="msAdminTitle">SQL Server Admin</h3>
+          <h3 id="msAdminTitle">${Ico.svg('server-cog', 'ico-lg')}SQL Server Admin</h3>
           <select id="msaPanel" aria-label="SQL Server connection"></select>
           <span class="pga-head-meta" id="msaMeta"></span>
           <span style="flex:1"></span>
           <label class="pga-head-meta" id="msaLiveWrap"><input type="checkbox" id="msaLive"> Auto-refresh every 5 s</label>
-          <button type="button" class="btn btn-secondary btn-sm" data-act="refresh">↻ Refresh</button>
-          <button type="button" class="btn btn-secondary btn-sm" data-act="close" aria-label="Close SQL Server admin">✕</button>
+          <button type="button" class="btn btn-secondary btn-sm" data-act="refresh">${Ico.svg('refresh-cw')}Refresh</button>
+          <button type="button" class="btn btn-secondary btn-sm" data-act="close" aria-label="Close SQL Server admin">${Ico.svg('x')}</button>
         </div>
         <div class="pga-tabs" role="tablist" aria-label="Admin sections">
-          ${TABS.map(([id, label]) => `<button type="button" role="tab" class="pga-tab" data-tab="${id}" aria-selected="false" aria-controls="msaBody">${label}</button>`).join('')}
+          ${TABS.map(([id, label, icon]) => `<button type="button" role="tab" class="pga-tab" data-tab="${id}" aria-selected="false" aria-controls="msaBody">${Ico.svg(icon, 'ico-sm')}${label}</button>`).join('')}
         </div>
         <div class="pga-toolbar" id="msaToolbar"></div>
         <div class="pga-body" id="msaBody" role="tabpanel" tabindex="0"></div>
@@ -753,9 +755,9 @@
     if (srvType(side) !== 'ms' || kind !== 'table') return [];
     const target = `${qb(schema)}.${qb(name)}`;
     return [
-      { label: 'Index health in SQL Server Admin', act: () => open({ side, tab: 'indexes', filter: name }) },
-      { label: 'Script REBUILD indexes', act: () => openSqlTab(side, `-- Offline rebuild blocks writes while it runs. Add WITH (ONLINE = ON) on Enterprise.\nALTER INDEX ALL ON ${target} REBUILD;\n`, `REBUILD ${name}`) },
-      { label: 'Script UPDATE STATISTICS', act: () => openSqlTab(side, `UPDATE STATISTICS ${target};\n`, `STATS ${name}`) },
+      { label: 'Index health in SQL Server Admin', icon: 'key-round', act: () => open({ side, tab: 'indexes', filter: name }) },
+      { label: 'Script REBUILD indexes', icon: 'key-round', act: () => openSqlTab(side, `-- Offline rebuild blocks writes while it runs. Add WITH (ONLINE = ON) on Enterprise.\nALTER INDEX ALL ON ${target} REBUILD;\n`, `REBUILD ${name}`) },
+      { label: 'Script UPDATE STATISTICS', icon: 'chart-column', act: () => openSqlTab(side, `UPDATE STATISTICS ${target};\n`, `STATS ${name}`) },
     ];
   }
 

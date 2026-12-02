@@ -1,42 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const net = require('node:net');
-const path = require('node:path');
-const { spawn } = require('node:child_process');
-
-const root = path.resolve(__dirname, '..');
-
-function getFreePort() {
-  return new Promise((resolve, reject) => {
-    const server = net.createServer();
-    server.once('error', reject);
-    server.listen(0, '127.0.0.1', () => {
-      const { port } = server.address();
-      server.close(error => error ? reject(error) : resolve(port));
-    });
-  });
-}
-
-async function waitForReady(url, child) {
-  const deadline = Date.now() + 10000;
-  while (Date.now() < deadline) {
-    if (child.exitCode !== null) throw new Error(`server exited before readiness (${child.exitCode})`);
-    try {
-      const response = await fetch(url);
-      if (response.ok) return;
-    } catch {}
-    await new Promise(resolve => setTimeout(resolve, 30));
-  }
-  throw new Error('server readiness timed out');
-}
-
-function waitForExit(child, timeoutMs) {
-  if (child.exitCode !== null || child.signalCode !== null) return Promise.resolve(true);
-  return new Promise(resolve => {
-    const timer = setTimeout(() => resolve(false), timeoutMs);
-    child.once('exit', () => { clearTimeout(timer); resolve(true); });
-  });
-}
+const { startServer } = require('./helpers/spawn-server');
 
 // A minimal cookie jar — one per simulated browser. fetch() in Node does not
 // persist cookies, so each jar captures Set-Cookie and replays it, which is
@@ -91,26 +55,14 @@ function makeBrowser(baseUrl) {
 // One server for the whole file. Sessions are what isolate these tests from
 // each other, so sharing a process is not only safe, it is the thing under test.
 let baseUrl;
-let child;
+let server;
 
 test.before(async () => {
-  const port = await getFreePort();
-  child = spawn(process.execPath, ['-r', './tests/fake-pg-read-only.js', 'server.js'], {
-    cwd: root,
-    env: { ...process.env, HOST: '127.0.0.1', PORT: String(port) },
-    stdio: 'ignore',
-  });
-  baseUrl = `http://127.0.0.1:${port}`;
-  await waitForReady(`${baseUrl}/api/status`, child);
+  server = await startServer({ preload: './tests/fake-pg-read-only.js' });
+  baseUrl = server.baseUrl;
 });
 
-test.after(async () => {
-  if (!child || child.exitCode !== null || child.signalCode !== null) return;
-  child.kill('SIGTERM');
-  if (await waitForExit(child, 2000)) return;
-  child.kill('SIGKILL');
-  assert.equal(await waitForExit(child, 1000), true, 'test server should exit');
-});
+test.after(async () => { if (server) await server.stop(); });
 
 test('one browser switching PostgreSQL servers does not move every other browser', { timeout: 30000 }, async () => {
 

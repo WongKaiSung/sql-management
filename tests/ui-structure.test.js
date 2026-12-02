@@ -124,7 +124,8 @@ test('accessible workbench shell and active-pane contracts are present', () => {
   assert.match(html, /id=["']appToolsBtn["'][^>]*aria-haspopup=["']menu["'][^>]*aria-controls=["']appToolsMenu["'][^>]*aria-expanded=/i);
   assert.match(html, /<div\b[^>]*id=["']appToolsMenu["'][^>]*role=["']menu["']/i);
   for (const label of ['Decompress', 'Text compare', 'Query Library', 'Keyboard shortcuts', 'Theme']) {
-    assert.match(header, new RegExp(`<[^>]+role=["']menuitem["'][^>]*>[^<]*${label}`, 'i'));
+    // A menu item may lead with one decorative sprite icon before its label.
+    assert.match(header, new RegExp(`<[^>]+role=["']menuitem["'][^>]*>(?:<svg\\b[^>]*aria-hidden="true"><use\\b[^>]*\\/><\\/svg>)?[^<]*${label}`, 'i'));
     assert.doesNotMatch(directHeader, new RegExp(`>[^<]*${label}`, 'i'));
   }
   for (const side of ['ms', 'pg']) {
@@ -157,7 +158,7 @@ test('workspace comparison and visible execution contracts are present', () => {
   }
   // Comparison survives the removal of multi-pane view: it reads explicitly
   // captured snapshots, not live panes, so it works one pane at a time.
-  assert.match(menu, /role=["']menuitem["'][^>]*onclick=["']openCompare\(\)["'][^>]*>\s*Compare results/i);
+  assert.match(menu, /role=["']menuitem["'][^>]*onclick=["']openCompare\(\)["'][^>]*>\s*(?:<svg\b[^>]*aria-hidden="true"><use\b[^>]*\/><\/svg>)?Compare results/i);
   assert.match(comparable, /for\s*\(const\s+side\s+of\s+panelIds\(\)\)/);
   assert.match(comparable, /compareSnapshots/);
   assert.doesNotMatch(comparable, /Object\.keys\(state\)|\[['"]ms['"],\s*['"]pg['"]\]/);
@@ -501,7 +502,7 @@ test('Final Fix B Fix 1 ignores stale table-list results for every pane', () => 
   const change = html.slice(start, html.indexOf('async function onMsDbChange(', start));
 
   assert.match(change, /const\s+generation\s*=\s*beginPaneLoad\(side\)/);
-  assert.match(change, /await\s+Promise\.all[\s\S]*?if\s*\(!isPaneLoadCurrent\(side, generation\)\)\s*return/);
+  assert.match(change, /await\s+loadObjectLists\(side, db\)[\s\S]*?if\s*\(!isPaneLoadCurrent\(side, generation\)\)\s*return/);
   assert.match(change, /catch[\s\S]*?if\s*\(!isPaneLoadCurrent\(side, generation\)\)\s*return/);
   assert.doesNotMatch(change, /dynamicPanels\[side\][\s\S]*?isPaneLoadCurrent/);
 });
@@ -1038,7 +1039,7 @@ test('SQL Server Admin is wired into the Tools menu, the sidebar menu and the Do
   const ui = fs.readFileSync(path.join(root, 'public', 'mssql-admin-ui.js'), 'utf8');
   const docker = fs.readFileSync(path.join(root, 'Dockerfile'), 'utf8');
 
-  assert.match(html, /onclick="MsAdmin\.open\(\)">SQL Server Admin</);
+  assert.match(html, /onclick="MsAdmin\.open\(\)">(?:<svg\b[^>]*aria-hidden="true"><use\b[^>]*\/><\/svg>)?SQL Server Admin</);
   assert.ok(html.indexOf('/mssql-admin-ui.js') > html.indexOf('/pg-admin-ui.js'), 'loads after the stylesheet owner');
   assert.match(html, /window\.MsAdmin\) items\.push\(\.\.\.MsAdmin\.objectMenuItems\(side, kind, schema, name\)\)/);
   assert.match(docker, /COPY server\.js pg-admin\.js mssql-admin\.js /);
@@ -1054,5 +1055,586 @@ test('SQL Server Admin is wired into the Tools menu, the sidebar menu and the Do
   // The PostgreSQL window exposes the shared stylesheet the SQL Server window reuses.
   const pg = fs.readFileSync(path.join(root, 'public', 'pg-admin-ui.js'), 'utf8');
   assert.match(pg, /window\.PgAdmin = \{ open, close, objectMenuItems, ensureStyles \}/);
-  assert.match(pg, /\['queries', 'Queries'\]/);
+  assert.match(pg, /\['queries', 'Queries', 'gauge']/);
+});
+
+// ── Icon system (Task 2): every main-window icon comes from public/icons.js ──
+test('icons.js loads first in body', () => {
+  const html = readHtml();
+  const body = html.indexOf('<body');
+  const script = html.indexOf('<script src="/icons.js">');
+  const header = html.indexOf('<header');
+
+  assert.ok(body >= 0 && header > body, 'body and header exist');
+  assert.ok(script > body && script < header, 'icons.js is the first thing in <body>, before any markup that uses #i- symbols');
+});
+
+test('no inline hand-drawn 16-grid SVGs remain', () => {
+  assert.equal(count(readHtml(), /viewBox="0 0 16 16"/g), 0);
+});
+
+test('no data-URI menu icons remain', () => {
+  assert.doesNotMatch(readHtml(), /\[data-ico="[^"]+"\]\s*\{\s*--ico/);
+});
+
+test('buttons and menus use no glyph icons', () => {
+  const html = readHtml();
+
+  assert.doesNotMatch(html, />\s*(✕|×|⋯|▸|▾)\s*</);
+  assert.doesNotMatch(html, /'[▸▾]'/);
+  assert.doesNotMatch(html, /label: '[✏✕📌]/);
+});
+
+test('dynamic panel template matches the fixed panels', () => {
+  const html = readHtml();
+  const line = html.split(/\r?\n/).find((l) => l.includes('id="${id}ExecBtn"')) || '';
+
+  assert.ok(line, 'the dynamic pane template has a Run button');
+  assert.ok(line.includes('#i-play') || line.includes("Ico.svg('play'"), 'dynamic Run uses the play icon');
+});
+
+test('theme toggle maps dark/light/system to moon/sun/monitor', () => {
+  const html = readHtml();
+
+  assert.match(html, /dark:\s*'moon'/);
+  assert.match(html, /light:\s*'sun'/);
+  assert.match(html, /system:\s*'monitor'/);
+});
+
+test('context menus render an optional leading icon per item', () => {
+  const html = readHtml();
+  const open = html.slice(html.indexOf('function openContextMenu('), html.indexOf('function showResultActions('));
+  const tab = html.slice(html.indexOf('function showTabContextMenu('), html.indexOf('function duplicateTab('));
+  const cell = html.slice(html.indexOf('function showCellContextMenu('), html.indexOf('(function wireCellContextMenu()'));
+
+  for (const source of [open, tab, cell]) assert.match(source, /menuIcon\(/);
+  assert.match(html, /function menuIcon\([^)]*\)\s*\{[\s\S]*?Ico\.svg\([^)]*'ico-sm'\)/);
+  assert.match(html, /label: 'Script DROP TABLE', danger: true, icon: 'trash-2'/);
+});
+
+test('tree chevrons and JSON toggles flip state with a class, not text', () => {
+  const html = readHtml();
+  const jv = html.slice(html.indexOf('function jvToggle('), html.indexOf('function jvToggle(') + 900);
+
+  assert.match(jv, /classList\.toggle\('open'/);
+  assert.doesNotMatch(jv, /textContent\s*=/);
+  assert.match(html, /\.open > \.chev-rot\s*\{[^}]*rotate\(90deg\)/);
+  assert.ok(count(html, /chevron-right/g) >= 3, 'object groups, schemas, tables and JSON nodes use chevron-right');
+});
+
+test('add buttons use the plus icon, not a + glyph', () => {
+  const html = readHtml();
+
+  assert.doesNotMatch(html, /＋/);
+  assert.doesNotMatch(html, /<button\b[^>]*>\s*\+/);
+  assert.ok(count(html, /#i-plus|Ico\.svg\('plus'/g) >= 5, 'new tab, add connection (ms/pg), add mapping, save query/snippet');
+});
+
+test('main-window dialog titles lead with a muted ico-lg icon', () => {
+  const html = readHtml();
+  const titles = {
+    compareTitle: 'git-compare-arrows', connModalTitle: 'settings', visibleDestructiveReviewTitle: 'triangle-alert',
+    inspectorModalTitle: 'eye', decompressToolModalTitle: 'package-open', compareToolModalTitle: 'file-diff',
+    shortcutsModalTitle: 'keyboard', queryLibraryTitle: 'library-big', workspaceImportTitle: 'file-down', chartModalTitle: 'chart-column',
+  };
+
+  for (const [id, icon] of Object.entries(titles)) {
+    assert.match(html, new RegExp(`<h3 id="${id}"[^>]*><svg class="ico ico-lg" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-${icon}"/></svg>`), `${id} leads with ${icon}`);
+  }
+  assert.match(html, /h3 > \.ico-lg\s*\{[^}]*color:\s*var\(--text-muted\)/);
+  // Retitling a dialog replaces only its text, so the icon survives.
+  assert.match(html, /function setDialogTitle\(/);
+  assert.doesNotMatch(html, /getElementById\('connModalTitle'\)\.textContent\s*=/);
+  assert.doesNotMatch(html, /if \(title\) title\.textContent\s*=/);
+});
+
+test('icon sizes come from classes: 12px is .ico-xs and nothing else', () => {
+  const html = readHtml();
+  const css = html.slice(html.indexOf('<style>'), html.indexOf('</head>'));
+  const offenders = [];
+  for (const m of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+    const selector = m[1].trim();
+    if (/\.ico\b/.test(selector) && /(?:^|[;\s])width:\s*12px/.test(m[2]) && selector !== '.ico-xs') offenders.push(selector);
+  }
+
+  assert.deepEqual(offenders, [], 'no descendant 12px icon overrides');
+  assert.match(css, /\.ico-xs\s*\{\s*width:\s*12px;\s*height:\s*12px;/);
+  assert.match(html, /<span class="tab-close"[^>]*>\$\{Ico\.svg\('x', 'ico-xs'\)\}<\/span>/, 'tab close uses ico-xs');
+  assert.match(html, /statusGlyph = Ico\.svg\('check', 'ico-sm'\)/, 'compare status cells stay at the 14px table-cell size');
+});
+
+test('no data-URI SVG icons remain; search and filter fields use registry icons', () => {
+  const html = readHtml();
+
+  assert.doesNotMatch(html, /data:image\/svg\+xml/);
+  assert.equal(count(html, /<div class="search-wrap">\s*<svg class="ico ico-sm search-ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-search"\/><\/svg>\s*<input/g), 3, 'ms, pg and dynamic sidebars');
+  assert.match(html, /\.search-wrap > \.search-ico\s*\{[^}]*color:\s*var\(--text-muted\)/);
+  assert.match(html, /<span class="th-filter-wrap">\$\{Ico\.svg\('filter', 'ico-xs th-filter-ico'\)\}<input class="th-filter"/);
+  assert.match(html, /\.th-filter-ico\s*\{[^}]*color:\s*var\(--text-muted\)/);
+});
+
+test('the sorted result column header carries aria-sort', () => {
+  const html = readHtml();
+
+  assert.match(html, /<th data-col="\$\{esc\(c\)\}"\$\{isSorted \? ` aria-sort="\$\{vs\.sortDir > 0 \? 'ascending' : 'descending'\}"` : ''\}/);
+});
+
+test('cell context menu copy items use distinct icons', () => {
+  const html = readHtml();
+
+  assert.match(html, /label: 'Copy value', icon: 'copy'/);
+  assert.match(html, /label: 'Copy column name', icon: 'type'/);
+  assert.match(html, /label: 'Copy as WHERE …', icon: 'code'/);
+  assert.match(html, /label: 'Copy row as JSON', icon: 'braces'/);
+  assert.match(html, /label: 'Copy row as INSERT', icon: 'file-code'/);
+});
+
+const vm = require('node:vm');
+
+// A top-level function of the main script: declared at column 0 and closed by the first `}` line.
+function topLevelFunction(html, name) {
+  const m = html.match(new RegExp(`(?:async )?function ${name}\\([\\s\\S]*?\\r?\\n\\}\\r?\\n`));
+  assert.ok(m, `${name} exists`);
+  return m[0];
+}
+
+test('sql-templates.js loads before the main script', () => {
+  const html = readHtml();
+  const tag = html.indexOf('<script src="/sql-templates.js"></script>');
+  const main = html.lastIndexOf('<script>', html.indexOf('async function executeSide('));
+
+  assert.ok(tag > html.indexOf('<script src="/ux-helpers.js"></script>'), 'after ux-helpers.js');
+  assert.ok(tag > 0 && tag < main, 'before the main inline script that defines executeSide');
+});
+
+test('snippets popover has a Templates tab with a table picker', () => {
+  const html = readHtml();
+  const render = topLevelFunction(html, 'renderSnippets');
+
+  assert.match(render, /Templates/);
+  assert.match(render, /My snippets/);
+  assert.match(render, /<select class="tpl-table"/);
+  assert.match(render, /No table — use placeholders/);
+  // Tabs follow the ARIA tabs pattern; the picker has a visible label.
+  assert.match(render, /role="tablist"/);
+  assert.match(render, /role="tab"[^>]*aria-selected="\$\{/);
+  assert.match(render, /role="tabpanel"/);
+  assert.match(render, /<label for="\$\{side\}TplTable"/);
+  assert.match(render, /id="\$\{side\}TplTable"/);
+  // One row per template, grouped by category, each with its registry icon.
+  assert.match(render, /SqlTemplates\.CATEGORIES/);
+  assert.match(render, /Ico\.svg\(t\.icon, 'ico-sm'\)/);
+  assert.match(render, /onclick="insertTemplate\('\$\{side\}', '\$\{t\.id\}'\)"/);
+  // The popover scrolls its list, not the page.
+  assert.match(html, /\.snippets-popover \{[^}]*max-height:/);
+  assert.match(html, /\.snip-panel \{[^}]*min-height: 0/);
+});
+
+test('table menu offers Templates…', () => {
+  const html = readHtml();
+  const menus = topLevelFunction(html, 'showTableActions') + topLevelFunction(html, 'relationMenuItems');
+
+  assert.match(menus, /label: 'Templates…', icon: 'file-code'/);
+  assert.match(menus, /openTemplates\(side, schema, name\)/);
+  assert.match(html, /function openTemplates\(side, schema, name\)/);
+});
+
+test('every panel sidebar has a refresh button', () => {
+  const html = readHtml();
+  const buttons = html.match(/<button [^>]*onclick="refreshObjects\('(ms|pg|\$\{id\})'\)"[^>]*>/g) || [];
+
+  assert.equal(buttons.length, 3, 'ms, pg and the dynamic pane template');
+  for (const b of buttons) {
+    assert.match(b, /^<button class="history-btn counts-btn refresh-objects-btn" /);
+    assert.match(b, /aria-label="Refresh tables, views and functions"/);
+    assert.match(b, /title="Refresh objects"/);
+  }
+  // Beside Row counts, icon only.
+  assert.equal(count(html, /onclick="loadRowCounts\('(ms|pg|\$\{id\})'\)"[^\n]*?<\/button>\s*<button class="history-btn counts-btn refresh-objects-btn"[^>]*><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-refresh-cw"\/><\/svg><\/button>/g), 3);
+  // Spins while loading (aria-busy), and holds still for reduced motion.
+  assert.match(html, /\.refresh-objects-btn\[aria-busy="true"\] \.ico \{[^}]*animation: spin/);
+  assert.match(html, /prefers-reduced-motion: reduce\) \{ \.refresh-objects-btn\[aria-busy="true"\] \.ico \{ animation: none/);
+});
+
+test('refreshObjects reloads the lists, keeps live selections and reports counts', () => {
+  const html = readHtml();
+  const refresh = topLevelFunction(html, 'refreshObjects');
+
+  assert.match(refresh, /if \(_refreshingObjects\[side\]\) return;/, 'clicks while loading are ignored');
+  assert.match(refresh, /if \(!db\) \{ showToast\([^)]*'info'\); return; \}/);
+  assert.match(refresh, /setAttribute\('aria-busy', 'true'\)/);
+  assert.match(refresh, /removeAttribute\('aria-busy'\)/);
+  assert.match(refresh, /await loadObjectLists\(side, db\)/, 'the same lists, with the same tolerance, as a database switch');
+  assert.match(refresh, /showToast\(`Refreshed · \$\{countNoun\(tables\.length, 'table'\)\}, \$\{countNoun\(views\.length, 'view'\)\}, \$\{countNoun\(procedures\.length, procNoun\)\}`, 'success'\)/);
+  assert.match(refresh, /showToast\(`Refresh failed: \$\{e\.message\}`, 'error'\)/);
+  assert.match(refresh, /renderTableList\(side, getFilteredTables\(side\)\)/);
+  // The refresh must not touch editor tabs or the persisted schema/group collapse state.
+  assert.doesNotMatch(refresh, /setValue|saveTabs|renderTabs|collapsedSchemas|collapsedGroups/);
+
+  const sandbox = {
+    state: {
+      pg: { db: 'app', tables: [{ schema: 'public', name: 'orders' }, { schema: 'public', name: 'gone' }], views: [{ schema: 'public', name: 'v_old' }], procedures: [] },
+      ms: { db: 'm', tables: [{ schema: 'dbo', name: 'keep' }], views: [], procedures: [] },
+    },
+    colCache: { 'pg:public.orders': [{ name: 'id' }], 'pg:public.gone': [{ name: 'id' }], 'ms:dbo.keep': [{ name: 'id' }] },
+    pkCache: new Map([['pg:public.orders', ['id']], ['ms:dbo.keep', ['id']]]),
+    activeTableKey: { pg: 'public.orders', ms: 'dbo.keep' },
+    expandedTables: { pg: new Set(['public.orders', 'public.gone']), ms: new Set(['dbo.keep']) },
+  };
+  vm.runInNewContext(topLevelFunction(html, 'countNoun') + topLevelFunction(html, 'clearPaneSchemaCache') + topLevelFunction(html, 'applyRefreshedObjects'), sandbox);
+  const plain = (v) => JSON.parse(JSON.stringify(v));
+
+  assert.equal(sandbox.countNoun(1, 'table'), '1 table');
+  assert.equal(sandbox.countNoun(0, 'view'), '0 views');
+  assert.equal(sandbox.countNoun(3, 'function'), '3 functions');
+
+  const tables = [{ schema: 'public', name: 'orders' }, { schema: 'public', name: 'added' }];
+  const views = [{ schema: 'public', name: 'v_new' }];
+  const procs = [{ schema: 'public', name: 'f', kind: 'FUNCTION' }];
+  const wanted = sandbox.applyRefreshedObjects('pg', tables, views, procs);
+
+  assert.deepEqual(plain(sandbox.state.pg), { db: 'app', tables, views, procedures: procs });
+  assert.deepEqual(Object.keys(sandbox.colCache), ['ms:dbo.keep'], 'only this pane\'s column cache is dropped');
+  assert.deepEqual([...sandbox.pkCache.keys()], ['ms:dbo.keep']);
+  assert.equal(sandbox.activeTableKey.pg, 'public.orders', 'an active table that still exists stays active');
+  assert.deepEqual([...sandbox.expandedTables.pg], ['public.orders'], 'a dropped table is no longer expanded');
+  assert.deepEqual([...sandbox.expandedTables.ms], ['dbo.keep'], 'other panes are untouched');
+  assert.deepEqual(plain(wanted), [{ schema: 'public', name: 'orders' }], 'columns reload once for the expanded, active table');
+
+  sandbox.activeTableKey.pg = 'public.added';
+  sandbox.applyRefreshedObjects('pg', [{ schema: 'public', name: 'orders' }], views, procs);
+  assert.equal(sandbox.activeTableKey.pg, null, 'a dropped active table is cleared');
+
+  sandbox.activeTableKey.pg = 'view:public.v_new';
+  assert.deepEqual(plain(sandbox.applyRefreshedObjects('pg', [], views, procs)), [{ schema: 'public', name: 'v_new' }], 'an active view keeps its columns loaded');
+  assert.equal(sandbox.activeTableKey.pg, 'view:public.v_new');
+  sandbox.activeTableKey.pg = 'proc:public.f';
+  sandbox.applyRefreshedObjects('pg', [], [], procs);
+  assert.equal(sandbox.activeTableKey.pg, 'proc:public.f', 'an active function that still exists stays active');
+});
+
+test('Tab placeholder search is scoped to the inserted template', () => {
+  const html = readHtml();
+  const select = topLevelFunction(html, 'selectNextPlaceholder');
+  const insert = topLevelFunction(html, 'insertTemplateText');
+
+  assert.match(select, /templateRangeAt\(editor, start\)/, 'the search knows the template range marker');
+  assert.match(insert, /clearTemplateRange\(editor\);/, 'a new template replaces the old marker');
+  assert.match(insert, /editor\._tplRange = editor\.markText\(from, to, \{ className: 'tpl-range', inclusiveLeft: true, inclusiveRight: false \}\)/);
+  // Outside a template, Tab still picks a suggestion or indents.
+  assert.match(html, /'Tab':\s+\(cm\) => \{\s*if \(AC\.isOpen\(\)\) \{ AC\.select\(\); return; \}\s*if \(selectNextPlaceholder\(cm\)\) return;\s*cm\.replaceSelection\('  '\);/);
+  assert.match(html, /'Tab':\s+\(cm\) => \{ if \(AC\.isOpen\(\)\) \{ AC\.select\(\); return; \} if \(templateRangeAt\(cm, cm\.getCursor\(\)\) && selectNextPlaceholder\(cm\)\) return; cm\.replaceSelection\('  '\); \}/);
+
+  const lines = [
+    '-- before <x>',                 // 0: outside the template
+    'SELECT <column>',               // 1: template start
+    'FROM <table> AS t',             // 2
+    'WHERE t.<column> = <value>;',   // 3: template end
+    '',                              // 4: outside again
+    'SELECT <later>',                // 5: within the old four-line window of line 3
+  ];
+  let range = { from: { line: 1, ch: 0 }, to: { line: 3, ch: lines[3].length } };
+  const mark = { cleared: false, find: () => range, clear() { this.cleared = true; range = undefined; } };
+  const ed = {
+    cursor: { line: 1, ch: 0 }, sel: null, _tplRange: mark,
+    getCursor: () => ed.cursor,
+    getLine: (n) => lines[n],
+    lastLine: () => lines.length - 1,
+    setSelection(a, b) { ed.sel = [a, b]; ed.cursor = b; },
+    getRange(a, b) {
+      if (a.line === b.line) return lines[a.line].slice(a.ch, b.ch);
+      return [lines[a.line].slice(a.ch), ...lines.slice(a.line + 1, b.line), lines[b.line].slice(0, b.ch)].join('\n');
+    },
+  };
+  const sandbox = { CodeMirror: { cmpPos: (a, b) => a.line - b.line || a.ch - b.ch } };
+  vm.runInNewContext(['templateRangeAt', 'clearTemplateRange', 'selectPlaceholderBetween', 'selectNextPlaceholder'].map((n) => topLevelFunction(html, n)).join('\n'), sandbox);
+  const next = () => (sandbox.selectNextPlaceholder(ed) ? lines[ed.sel[0].line].slice(ed.sel[0].ch, ed.sel[1].ch) + '@' + ed.sel[0].line : false);
+
+  assert.equal(next(), '<column>@1');
+  assert.equal(next(), '<table>@2');
+  assert.equal(next(), '<column>@3');
+  assert.equal(next(), '<value>@3');
+  assert.equal(next(), '<column>@1', 'past the last blank Tab goes back to the template\'s first one, never to <later> below it');
+  assert.equal(mark.cleared, false, 'blanks are left, so the template keeps scoping Tab');
+  lines[1] = 'SELECT id'; lines[2] = 'FROM orders AS t'; lines[3] = 'WHERE t.id = <value>;';
+  range.to = { line: 3, ch: lines[3].length };
+  ed.cursor = { line: 3, ch: lines[3].length };
+  assert.equal(next(), '<value>@3', 'the one blank left stays selected instead of being typed over');
+
+  ed.cursor = { line: 0, ch: 0 };
+  assert.equal(next(), '<x>@0', 'outside the template the old window applies');
+  ed.cursor = { line: 4, ch: 0 };
+  assert.equal(next(), '<later>@5');
+
+  lines[1] = 'SELECT id'; lines[2] = 'FROM orders AS t'; lines[3] = 'WHERE t.id = 1;';
+  range.to = { line: 3, ch: lines[3].length };
+  ed.cursor = { line: 2, ch: 0 };
+  assert.equal(next(), '<later>@5', 'a filled-in template stops scoping Tab: the old window applies again');
+  assert.equal(mark.cleared, true);
+  assert.equal(ed._tplRange, null);
+});
+
+test('database switch and refresh load the object lists through one helper', async () => {
+  const html = readHtml();
+  const load = topLevelFunction(html, 'loadObjectLists');
+
+  assert.match(topLevelFunction(html, 'onDbChange'), /await loadObjectLists\(side, db\)/);
+  assert.match(topLevelFunction(html, 'refreshObjects'), /await loadObjectLists\(side, db\)/);
+  assert.equal(count(html, /\/(?:tables|views|procedures)\?db=\$\{encodeURIComponent\(db\)\}/g), 0, 'no second copy of the list fetches');
+
+  // Tables must load; a login without rights to list views or procedures still gets its tables.
+  const run = async (failing) => {
+    const sandbox = {
+      srvApi: (side) => `/api/${side}`,
+      api: async (url) => {
+        const kind = url.match(/\/(tables|views|procedures)\?/)[1];
+        if (failing.includes(kind)) throw new Error(`${kind} denied`);
+        return [{ schema: 's', name: kind }];
+      },
+    };
+    vm.runInNewContext(load, sandbox);
+    return JSON.parse(JSON.stringify(await sandbox.loadObjectLists('pg', 'my db')));
+  };
+  const one = (name) => [{ schema: 's', name }];
+
+  assert.deepEqual(await run([]), { tables: one('tables'), views: one('views'), procedures: one('procedures') });
+  assert.deepEqual(await run(['views', 'procedures']), { tables: one('tables'), views: [], procedures: [] });
+  await assert.rejects(run(['tables']), /tables denied/);
+  assert.match(load, /encodeURIComponent\(db\)/);
+});
+
+
+test('I5: esc escapes quotes so attribute values cannot break out', () => {
+  const html = readHtml();
+  const sandbox = {};
+  vm.runInNewContext(topLevelFunction(html, 'esc'), sandbox);
+  const out = sandbox.esc('" onmouseover=x \'');
+  assert.ok(!out.includes('"') && !out.includes("'"), out);
+  assert.equal(out, '&quot; onmouseover=x &#39;');
+  assert.equal(sandbox.esc('<a href="x">&</a>'), '&lt;a href=&quot;x&quot;&gt;&amp;&lt;/a&gt;');
+  assert.equal(sandbox.esc(5), '5');
+  assert.match(html, /data-col="\$\{esc\(c\)\}"/);
+});
+
+test('I4: row counts post the query field, quote names, use the pane database and stop on a switch', async () => {
+  const html = readHtml();
+  const tables = Array.from({ length: 12 }, (_, i) => ({ schema: 'dbo', name: i === 0 ? 'we]ird' : `t${i}` }));
+  const make = (engine, onCall) => {
+    const calls = [];
+    const toasts = [];
+    const sandbox = {
+      state: { [engine]: { db: 'app' } },
+      tableRowCounts: { [engine]: new Map() },
+      srvType: () => engine,
+      srvApi: (side) => `/api/${side}`,
+      getFilteredTables: () => tables,
+      showToast: (m, t) => toasts.push([m, t]),
+      renderTableList: (side, list) => { if (!Array.isArray(list)) throw new Error('renderTableList needs tables'); },
+      api: async (url, method, body) => {
+        calls.push({ url, method, body });
+        if (onCall) onCall(sandbox, calls);
+        return { results: [{ rows: [{ n: calls.length }] }] };
+      },
+    };
+    vm.runInNewContext(topLevelFunction(html, '_quoteIdent') + topLevelFunction(html, 'loadRowCounts'), sandbox);
+    return { sandbox, calls, toasts };
+  };
+
+  const ms = make('ms');
+  await ms.sandbox.loadRowCounts('ms');
+  assert.equal(ms.calls.length, 12);
+  assert.equal(ms.calls[0].url, '/api/ms/query');
+  assert.equal(ms.calls[0].method, 'POST');
+  assert.equal(ms.calls[0].body.database, 'app');
+  assert.equal(ms.calls[0].body.query, 'SELECT COUNT(*) AS n FROM [dbo].[we]]ird] WITH (NOLOCK)');
+  assert.equal(ms.calls[0].body.sql, undefined);
+  assert.equal(ms.sandbox.tableRowCounts.ms.size, 12);
+  assert.deepEqual(ms.toasts.at(-1), ['Row counts loaded', 'success']);
+
+  const pg = make('pg');
+  await pg.sandbox.loadRowCounts('pg');
+  assert.equal(pg.calls[0].body.query, 'SELECT COUNT(*) AS n FROM "dbo"."we]ird"');
+  assert.equal(pg.calls[0].body.database, 'app');
+
+  const moved = make('pg', (sb, calls) => { if (calls.length === 5) sb.state.pg.db = 'other'; });
+  await moved.sandbox.loadRowCounts('pg');
+  assert.equal(moved.calls.length, 5, 'no further batches after the database switched');
+  assert.ok(!moved.toasts.some(([m]) => m === 'Row counts loaded'));
+  assert.ok(!moved.toasts.some(([, t]) => t === 'error'));
+  assert.doesNotMatch(topLevelFunction(html, 'loadRowCounts'), /msDbSelect|pgDbSelect|fetch\(/);
+});
+
+test('M4: switching database or connection drops the pane\'s cached columns and keys', () => {
+  const html = readHtml();
+  const sandbox = {
+    paneLoadGeneration: { ms: 0, pg: 0 },
+    colCache: { 'pg:public.a': [], 'ms:dbo.b': [], 'pg2:public.c': [] },
+    pkCache: new Map([['pg:public.a', ['id']], ['ms:dbo.b', ['id']]]),
+  };
+  vm.runInNewContext(topLevelFunction(html, 'clearPaneSchemaCache') + topLevelFunction(html, 'beginPaneLoad'), sandbox);
+  assert.equal(sandbox.beginPaneLoad('pg'), 1);
+  assert.deepEqual(Object.keys(sandbox.colCache), ['ms:dbo.b', 'pg2:public.c']);
+  assert.deepEqual([...sandbox.pkCache.keys()], ['ms:dbo.b']);
+  // every database change, profile switch and reconnect starts with beginPaneLoad
+  assert.match(topLevelFunction(html, 'onDbChange'), /const generation = beginPaneLoad\(side\)/);
+  assert.match(topLevelFunction(html, 'connectDynamicProfile'), /invalidatePaneLoads\(side\)/);
+  assert.match(topLevelFunction(html, 'connectDynamicPanel'), /invalidatePaneLoads\(side\)/);
+  assert.match(topLevelFunction(html, 'applyRefreshedObjects'), /clearPaneSchemaCache\(side\)/);
+});
+
+test('M7/I2: insertTemplate passes the primary key, tolerates a PK failure and drops a stale tab', async () => {
+  const html = readHtml();
+  const SqlTemplates = require('../public/sql-templates.js');
+  const columns = [{ name: 'a', type: 'int' }, { name: 'b', type: 'int' }, { name: 'c', type: 'text' }];
+  const make = (over = {}) => {
+    const inserted = [];
+    const toasts = [];
+    const editor = {};
+    let tab = { id: 1 };
+    const sandbox = {
+      SqlTemplates, _tplBusy: {}, _tplTable: { pg: { kind: 'table', schema: 'public', name: 't' } },
+      state: { pg: { db: 'app' } },
+      editorFor: () => editor, getActiveTab: () => tab, srvType: () => 'pg',
+      document: { getElementById: () => ({ setAttribute() {}, removeAttribute() {}, classList: { remove() {} } }) },
+      fetchTableCols: async () => columns,
+      fetchPk: async () => ['a', 'b'],
+      insertTemplateText: (e, sql) => inserted.push(sql),
+      showToast: (m, t) => toasts.push([m, t]),
+      switchTab: () => { tab = { id: 2 }; },
+      ...over,
+    };
+    vm.runInNewContext(topLevelFunction(html, 'insertTemplate'), sandbox);
+    return { sandbox, inserted, toasts };
+  };
+
+  const ok = make();
+  await ok.sandbox.insertTemplate('pg', 'delete-where');
+  assert.match(ok.inserted[0], /WHERE a = <a>\n {2}AND b = <b>/);
+  assert.ok(!ok.inserted[0].includes('no primary key found'));
+
+  const failing = make({ fetchPk: async () => { throw new Error('pk denied'); } });
+  await failing.sandbox.insertTemplate('pg', 'delete-where');
+  assert.ok(failing.inserted[0].includes('no primary key found'), 'a PK failure never blocks the template');
+  assert.equal(failing.toasts.length, 0);
+
+  const stale = make();
+  stale.sandbox.fetchPk = async () => { stale.sandbox.switchTab(); return ['a']; };
+  await stale.sandbox.insertTemplate('pg', 'delete-where');
+  assert.equal(stale.inserted.length, 0, 'a tab switched during the awaits: nothing is inserted');
+  assert.equal(stale.toasts.length, 0, 'and nothing is announced');
+  assert.equal(stale.sandbox._tplBusy.pg, false);
+
+  const moved = make();
+  moved.sandbox.fetchTableCols = async () => { moved.sandbox.state.pg.db = 'other'; return columns; };
+  await moved.sandbox.insertTemplate('pg', 'delete-where');
+  assert.equal(moved.inserted.length, 0);
+});
+
+test('M8: the refresh toast names functions for PostgreSQL and procedures for SQL Server', () => {
+  const html = readHtml();
+  const refresh = topLevelFunction(html, 'refreshObjects');
+  assert.match(refresh, /srvType\(side\) === 'ms' \? 'procedure' : 'function'/);
+  assert.match(refresh, /countNoun\(procedures\.length, procNoun\)/);
+});
+
+test('M10: no dead cell-context shortcut style', () => {
+  assert.doesNotMatch(readHtml(), /ctx-shortcut/);
+});
+
+test('M5: every columns route merges foreign keys, so slot-2 panes get joins', () => {
+  const server = fs.readFileSync(path.join(root, 'server.js'), 'utf8');
+  const route = (p) => {
+    const at = server.indexOf(`app.get('${p}'`);
+    assert.ok(at >= 0, p);
+    return server.slice(at, server.indexOf('\napp.', at + 10));
+  };
+  for (const p of ['/api/mssql/columns', '/api/mssql2/columns']) {
+    assert.match(route(p), /mssqlFkMap\(pool, schema \|\| 'dbo', table\)/, p);
+    assert.match(route(p), /fk: fks\[row\.COLUMN_NAME\] \|\| null/, p);
+  }
+  for (const p of ['/api/pg/columns', '/api/pg2/columns']) {
+    assert.match(route(p), /pgFkMap\(pool, schema \|\| 'public', table\)/, p);
+    assert.match(route(p), /fk: fks\[row\.column_name\] \|\| null/, p);
+  }
+});
+
+test('P1: a database switch refetches expanded tables that still exist and drops the rest', async () => {
+  const html = readHtml();
+  const fetched = [];
+  const sandbox = {
+    state: { ms: { db: null } }, activeTableKey: {}, tableRowCounts: { ms: new Map() },
+    expandedTables: { ms: new Set(['dbo.keep', 'dbo.gone']) },
+    beginPaneLoad: () => 1, isPaneLoadCurrent: () => true, ensureTabsLoaded() {}, saveEditorToTab() {}, bindOrAddDbTab() {},
+    getActiveTab: () => ({ content: '' }), renderConnectionLedger() {}, updateWorkspaceActions() {}, setLastDb() {},
+    pushRecentDb() {}, renderRecentDbs() {}, editorFor: () => null, saveTabs() {}, renderTabs() {}, getLastTbl: () => null,
+    document: { getElementById: () => ({ innerHTML: '' }) }, esc: (s) => s,
+    loadObjectLists: async () => ({ tables: [{ schema: 'dbo', name: 'keep' }], views: [], procedures: [] }),
+    fetchTableCols: async (side, db, schema, name) => { fetched.push(`${db}:${schema}.${name}`); return []; },
+    renderTableList() {}, getFilteredTables: () => [],
+  };
+  vm.runInNewContext(topLevelFunction(html, 'onDbChange'), sandbox);
+  await sandbox.onDbChange('ms', 'other', { initial: true });
+  await new Promise((r) => setTimeout(r, 5));
+  assert.deepEqual([...sandbox.expandedTables.ms], ['dbo.keep']);
+  assert.deepEqual(fetched, ['other:dbo.keep']);
+});
+
+test('P2: fetchTableCols does not cache columns that arrive after a database switch', async () => {
+  const html = readHtml();
+  let release;
+  const sandbox = {
+    colCache: {}, state: { ms: { db: 'old' } }, srvApi: () => '/api/ms',
+    api: () => new Promise((r) => { release = () => r([{ name: 'a' }]); }),
+  };
+  vm.runInNewContext(topLevelFunction(html, 'fetchTableCols'), sandbox);
+  const p = sandbox.fetchTableCols('ms', 'old', 'dbo', 't');
+  sandbox.state.ms.db = 'new';
+  release();
+  assert.deepEqual(JSON.parse(JSON.stringify(await p)), [{ name: 'a' }]);
+  assert.deepEqual(Object.keys(sandbox.colCache), []);
+  sandbox.state.ms.db = 'old';
+  const p2 = sandbox.fetchTableCols('ms', 'old', 'dbo', 't');
+  release();
+  await p2;
+  assert.deepEqual(Object.keys(sandbox.colCache), ['ms:dbo.t']);
+});
+
+test('P6: INSERT autofill skips identity, timestamp and rowversion columns', () => {
+  const html = readHtml();
+  const sandbox = {};
+  vm.runInNewContext(topLevelFunction(html, 'isInsertableColumn'), sandbox);
+  const ok = (c, d) => sandbox.isInsertableColumn(c, d);
+  assert.equal(ok({ name: 'id', type: 'int', identity: true }, 'ms'), false);
+  assert.equal(ok({ name: 'rv', type: 'timestamp' }, 'ms'), false);
+  assert.equal(ok({ name: 'rv', type: 'rowversion' }, 'ms'), false);
+  assert.equal(ok({ name: 'at', type: 'timestamp' }, 'pg'), true);
+  assert.equal(ok({ name: 'n', type: 'int' }, 'ms'), true);
+  assert.match(topLevelFunction(html, 'maybeAutofillInsert'), /cols\.filter\(c => isInsertableColumn\(c,/);
+});
+
+test('P7: database pickers, their error path and workspace import labels escape text', async () => {
+  const html = readHtml();
+  const evil = '<img src=x onerror=alert(1)>';
+  for (const [fn, id, side] of [['loadMsDatabases', 'msDbSelect', 'ms'], ['loadPgDatabases', 'pgDbSelect', 'pg']]) {
+    const els = {};
+    const el = (k) => (els[k] ||= { innerHTML: '', value: '' });
+    const sandbox = {
+      document: { getElementById: el }, srvApi: () => '/x', ensureTabsLoaded() {}, getActiveTab: () => null,
+      getLastDb: () => '', window: {}, onMsDbChange() {}, onPgDbChange() {}, onDbChange() {},
+      api: async () => [evil],
+    };
+    vm.runInNewContext(`${topLevelFunction(html, 'esc')}${topLevelFunction(html, 'escAttr')}${topLevelFunction(html, fn)}`, sandbox);
+    await sandbox[fn]();
+    assert.ok(!els[id].innerHTML.includes('<img'), `${fn} options: ${els[id].innerHTML}`);
+    sandbox.api = async () => { throw new Error(evil); };
+    await sandbox[fn](3);
+    if (side === 'ms') assert.ok(!els.msTableList.innerHTML.includes('<img'), els.msTableList.innerHTML);
+  }
+  const lines = html.split(/\r?\n/).filter((l) => l.includes('name="workspaceCategory" value='));
+  assert.ok(lines.length >= 2);
+  for (const l of lines) assert.ok(/esc(Attr)?\(category\)/.test(l) && !/>\s*\$\{category\}/.test(l) && !/value="\$\{category\}"/.test(l), l);
+});
+
+test('P8: _quoteIdent is defined once', () => {
+  assert.equal(count(readHtml(), /function _quoteIdent\(/g), 1);
 });

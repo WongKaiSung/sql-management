@@ -1139,10 +1139,11 @@
     cursor: pointer;
     user-select: none;
     color: var(--text-muted);
-    display: inline-block;
+    display: inline-flex;
+    justify-content: center;
     width: 12px;
-    text-align: center;
     margin-right: 2px;
+    vertical-align: -1px;
   }
   .jv-toggle:hover { color: var(--text); }
   .jv-key     { color: var(--blue); }
@@ -1299,13 +1300,6 @@
   flex-wrap: wrap;
   max-width: 640px;
 }
-.recent-dbs::before {
-  content: '↻';
-  font-size: 11px;
-  color: var(--text-muted);
-  margin-right: 2px;
-  flex-shrink: 0;
-}
 .recent-db-chip {
   padding: 2px 8px;
   font-size: 11px;
@@ -1342,7 +1336,6 @@
   gap: 16px;
 }
 .cell-ctx-item:hover { background: var(--blue-dim); color: var(--blue); }
-.cell-ctx-item .ctx-shortcut { color: var(--text-muted); font-size: 11px; }
 .cell-ctx-sep { height: 1px; background: var(--border); margin: 4px 0; }
 .cell-ctx-note { padding: 6px 12px; color: var(--text-muted); font-size: 11px; font-style: italic; max-width: 300px; white-space: normal; }
 .cell-ctx-preview {
@@ -1539,7 +1532,7 @@ table.result-table th { position: sticky; top: 0; overflow: visible; }
 /* ── Snippets popover ── */
 .snippets-popover {
   position: absolute; top: 32px; right: 180px;
-  width: 380px; max-height: 340px;
+  width: 400px; max-height: min(460px, calc(100vh - 120px));
   background: var(--surface); border: 1px solid var(--border);
   border-radius: 6px; box-shadow: 0 10px 32px rgba(0,0,0,0.6);
   z-index: 100; display: none; flex-direction: column; overflow: hidden;
@@ -1559,6 +1552,48 @@ table.result-table th { position: sticky; top: 0; overflow: visible; }
 .snippet-footer { padding: 6px 8px; border-top: 1px solid var(--border); display: flex; gap: 6px; background: var(--surface); flex-shrink: 0; }
 .snippet-footer input { flex: 1; background: var(--bg); border: 1px solid var(--border); color: var(--text); border-radius: 4px; padding: 4px 8px; font-size: 12px; font-family: monospace; }
 .snippet-footer input:focus { outline: none; border-color: var(--blue); }
+button.snippet-name { background: none; border: 0; padding: 0; text-align: left; min-width: 0; }
+button.snippet-del { background: none; border: 0; }
+/* Header: Templates | My snippets as a small segmented control */
+.snip-head { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-bottom: 1px solid var(--border); flex-shrink: 0; }
+.snip-tabs { display: inline-flex; gap: 2px; padding: 2px; border: 1px solid var(--border); border-radius: 7px; background: var(--bg); }
+.snip-tab {
+  height: 24px; padding: 0 12px; border: 0; border-radius: 5px; background: transparent;
+  color: var(--text-muted); font: inherit; font-size: var(--fs-ctl); font-weight: 600; cursor: pointer;
+}
+.snip-tab:hover { color: var(--text); }
+.snip-tab[aria-selected="true"] { background: var(--surface2); color: var(--text); box-shadow: inset 0 0 0 1px var(--border); }
+.snip-head > .btn, .snip-dialect { margin-left: auto; }
+.snip-dialect { font-size: var(--fs-meta); color: var(--text-muted); white-space: nowrap; }
+.snip-panel { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+/* Templates tab: Table picker, a hint line, then the list (it scrolls, the popover does not) */
+.tpl-picker { display: flex; align-items: center; gap: 8px; padding: 8px 10px 4px; flex-shrink: 0; }
+.tpl-picker label { font-size: var(--fs-ctl); color: var(--text-muted); }
+.tpl-table {
+  flex: 1; min-width: 0; height: 26px; padding: 0 6px; border: 1px solid var(--border); border-radius: 6px;
+  background-color: var(--bg); color: var(--text); font-size: var(--fs-ctl);
+}
+.tpl-table:focus { outline: none; border-color: var(--blue); box-shadow: var(--ring); }
+.tpl-hint {
+  padding: 0 10px 8px; border-bottom: 1px solid var(--border); flex-shrink: 0;
+  font-size: var(--fs-meta); color: var(--text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.tpl-list { padding: 0 6px 6px; }
+.tpl-cat {
+  position: sticky; top: 0; z-index: 1; padding: 8px 6px 4px; background: var(--surface);
+  color: var(--text-muted); font-size: var(--fs-meta); font-weight: 600; letter-spacing: 0.4px; text-transform: uppercase;
+}
+.tpl-item {
+  display: flex; align-items: center; gap: 8px; width: 100%; min-height: 28px; padding: 0 8px;
+  border: 0; border-radius: 5px; background: transparent; color: var(--text);
+  font: inherit; font-size: var(--fs-body); text-align: left; cursor: pointer;
+}
+.tpl-item > .ico { flex: none; color: var(--text-muted); }
+.tpl-item:hover, .tpl-item:focus-visible { background: var(--surface2); }
+.tpl-item:hover > .ico, .tpl-item:focus-visible > .ico { color: var(--blue); }
+.tpl-item:focus-visible { outline-offset: -2px; }
+.snippets-popover[aria-busy="true"] { cursor: progress; }
+.snippets-popover[aria-busy="true"] .tpl-item { pointer-events: none; opacity: 0.6; }
 /* ── Panel server-type selector ── */
 .srv-type-select {
   font-size: 11px; font-weight: 600; border: 1px solid var(--border);
@@ -1742,7 +1777,7 @@ table.result-table th { position: sticky; top: 0; overflow: visible; }
 
 
 /* ── Added tools: FK markers, shortcuts, saved queries, chart ── */
-.col-fk{font-size:10px;opacity:.85;cursor:help;margin-left:3px;text-decoration:none}
+.col-fk{display:inline-flex;color:var(--text-muted);cursor:help;margin-left:3px}
 .shortcut-table{width:100%;border-collapse:collapse;font-size:13px}
 .shortcut-table td{padding:5px 8px;border-bottom:1px solid var(--border)}
 .shortcut-table td:first-child{white-space:nowrap;width:1%}
@@ -1815,27 +1850,46 @@ table.result-table th { position: sticky; top: 0; overflow: visible; }
   .panel:has(> .connection-ledger .ledger-safe) { --spine: var(--yellow); }
   .panel:has(> .connection-ledger .ledger-prod) { --spine: var(--red); }
 
-  /* Icons — one stroke family everywhere instead of mixed emoji */
-  .ico { width: 15px; height: 15px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; vertical-align: -3px; }
-  .btn .ico { margin-right: 6px; }
-  .btn > .ico:only-child { margin: 0; }
-  .btn .ico-chev { width: 12px; height: 12px; margin: 0 0 0 6px; opacity: .7; vertical-align: -2px; }
-  [data-ico]::before {
-    content: ''; width: 15px; height: 15px; flex: none; background: currentColor; opacity: .7;
-    -webkit-mask: var(--ico) center / 15px no-repeat; mask: var(--ico) center / 15px no-repeat;
-  }
-  [data-ico="admin"] { --ico: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='2.5' y='2.6' width='11' height='4.6' rx='1.3'/%3E%3Crect x='2.5' y='8.8' width='11' height='4.6' rx='1.3'/%3E%3Cpath d='M5 4.9h.01M5 11.1h.01'/%3E%3C/svg%3E"); }
-  [data-ico="decompress"] { --ico: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M8 2.4v4.2M5.9 4.6 8 6.7l2.1-2.1M8 13.6V9.4M5.9 11.4 8 9.3l2.1 2.1M3 8h10'/%3E%3C/svg%3E"); }
-  [data-ico="textdiff"] { --ico: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='2.3' y='2.6' width='4.9' height='10.8' rx='1.2'/%3E%3Crect x='8.8' y='2.6' width='4.9' height='10.8' rx='1.2'/%3E%3Cpath d='M3.9 5.4h1.7M10.4 5.4h1.7M10.4 8h1.7'/%3E%3C/svg%3E"); }
-  [data-ico="compare"] { --ico: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5.5 3 2.8 5.7l2.7 2.7M2.8 5.7h8.4M10.5 13l2.7-2.7-2.7-2.7M13.2 10.3H4.8'/%3E%3C/svg%3E"); }
-  [data-ico="library"] { --ico: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4.4 2.6h7.2v10.8L8 11l-3.6 2.4z'/%3E%3C/svg%3E"); }
-  [data-ico="export"] { --ico: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M8 10.2V2.8M5.2 5.6 8 2.8l2.8 2.8M3 13.2h10'/%3E%3C/svg%3E"); }
-  [data-ico="import"] { --ico: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M8 2.8v7.4M5.2 7.4 8 10.2l2.8-2.8M3 13.2h10'/%3E%3C/svg%3E"); }
-  [data-ico="restore"] { --ico: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.6 6.6h6.1a2.9 2.9 0 0 1 0 5.8H6.6M6 4.2 3.6 6.6 6 9'/%3E%3C/svg%3E"); }
-  [data-ico="keys"] { --ico: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='1.8' y='4' width='12.4' height='8' rx='1.6'/%3E%3Cpath d='M4.4 6.8h.01M6.8 6.8h.01M9.2 6.8h.01M11.6 6.8h.01M5.2 9.4h5.6'/%3E%3C/svg%3E"); }
-  [data-ico="theme-dark"] { --ico: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M13 9.7A5.3 5.3 0 1 1 6.3 3a4.2 4.2 0 0 0 6.7 6.7z'/%3E%3C/svg%3E"); }
-  [data-ico="theme-light"] { --ico: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='8' cy='8' r='2.7'/%3E%3Cpath d='M8 1.8v1.4M8 12.8v1.4M1.8 8h1.4M12.8 8h1.4M3.6 3.6l1 1M11.4 11.4l1 1M3.6 12.4l1-1M11.4 4.6l1-1'/%3E%3C/svg%3E"); }
-  [data-ico="theme-system"] { --ico: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='2' y='2.8' width='12' height='8.4' rx='1.4'/%3E%3Cpath d='M6 13.4h4M8 11.2v2.2'/%3E%3C/svg%3E"); }
+  /* Icons — Lucide symbols from public/icons.js: <svg class="ico"><use href="#i-NAME"/></svg>
+     in markup, Ico.svg(name, cls) in JS. The stroke weight is set here (icons.js injects a matching :where(.ico) default, so a bare .ico renders the same; the one exception is .empty-ico, a lighter empty-state illustration);
+     size comes from the class: .ico 15px (toolbars), .ico-sm 14px (menus, tree, table
+     headers and cells), .ico-lg 16px (dialog titles, toasts), .ico-xs 12px (compact inline
+     controls: clear/close marks, tab close, profile buttons, chips, ledger badges, JSON toggles, the
+     Tools chevron, the column filter field). */
+  .ico { width: 15px; height: 15px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; vertical-align: -3px; }
+  .ico-sm { width: 14px; height: 14px; vertical-align: -2px; }
+  .ico-xs { width: 12px; height: 12px; vertical-align: -2px; }
+  .ico-lg { width: 16px; height: 16px; vertical-align: -3px; }
+  .ico-fill { fill: currentColor; stroke: none; }
+  /* Disclosure: one chevron-right that turns 90° when its parent is .open */
+  .chev-rot { transition: transform .12s ease; }
+  .open > .chev-rot { transform: rotate(90deg); }
+  /* Icon + label buttons space with gap, never margins, whatever their display */
+  .btn:has(> .ico) { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+  .btn .ico { margin: 0; }
+  .btn .ico-chev { opacity: .7; }
+  /* Menus: the icon sits in a muted column, full strength on hover/focus */
+  .cell-ctx-menu [role="menuitem"] > .ico, .cell-ctx-item > .ico, .tab-ctx-item > .ico, .cell-ctx-note > .ico { opacity: .7; }
+  .cell-ctx-menu [role="menuitem"]:is(:hover, :focus) > .ico, .cell-ctx-item:hover > .ico, .tab-ctx-item:hover > .ico { opacity: 1; }
+  .cell-ctx-item { justify-content: flex-start; align-items: center; gap: 8px; }
+  .cell-ctx-note { display: flex; align-items: center; gap: 8px; }
+  .tab-ctx-item { display: flex; align-items: center; gap: 8px; }
+  /* Small glyph-sized controls that now hold an icon */
+  .search-clear .ico, .find-clear .ico { display: block; margin: auto; }
+  .tab-close { display: inline-flex; padding: 1px; }
+  .profile-btn > .ico { margin-right: 4px; }
+  .profile-del { display: inline-flex; vertical-align: -2px; }
+  .client-kill-btn .ico { display: block; }
+  .snippet-del, .saved-q-del { display: inline-flex; align-items: center; }
+  .recent-dbs > .ico { flex: none; margin-right: 2px; color: var(--text-muted); }
+  .sort-ind, .th-stats-icon { display: inline-flex; align-self: center; }
+  .stat-chip { display: inline-flex; align-items: center; gap: 4px; }
+  .status-badge { display: inline-flex; align-items: center; vertical-align: middle; }
+  .shortcut-table td > .ico { margin-right: 6px; color: var(--text-muted); }
+  .tab-add, .profile-add-btn { display: inline-grid; place-items: center; }
+  /* Dialog titles: a muted leading icon, so the title text stays dominant */
+  h3:has(> .ico-lg) { display: flex; align-items: center; gap: 8px; }
+  h3 > .ico-lg { color: var(--text-muted); }
 
   /* ── Buttons ── */
   .btn { font-weight: 600; }
@@ -1855,7 +1909,7 @@ table.result-table th { position: sticky; top: 0; overflow: visible; }
     background: linear-gradient(135deg, var(--ms-accent) 50%, var(--pg-accent) 50%);
     box-shadow: inset 0 0 0 1px rgba(255,255,255,0.2);
   }
-  .brand-mark svg { width: 15px; height: 15px; fill: none; stroke: #fff; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
+  .brand-mark .ico { color: #fff; }
   header h1 { font-size: 14px; font-weight: 650; letter-spacing: -0.01em; }
   header .subtitle { font-size: var(--fs-meta); }
   #appToolsBtn { background: transparent; border-color: var(--border); color: var(--text-2); }
@@ -1881,12 +1935,13 @@ table.result-table th { position: sticky; top: 0; overflow: visible; }
     font-size: var(--fs-body); border-radius: 5px; color: var(--text);
   }
   .app-menu [role="menuitem"]:hover, .app-menu [role="menuitem"]:focus-visible { background: var(--surface2); }
-  .app-menu [role="menuitem"]:hover::before { opacity: 1; }
+  .app-menu [role="menuitem"] > .ico { opacity: .7; }
+  .app-menu [role="menuitem"]:is(:hover, :focus-visible) > .ico { opacity: 1; }
   .app-menu-sep { height: 1px; margin: 6px 4px; border: 0; background: var(--border); }
-  .app-menu-note { display: block; padding: 2px 10px 6px 35px; color: var(--text-muted); font-size: var(--fs-meta); }
+  .app-menu-note { display: block; padding: 2px 10px 6px 34px; color: var(--text-muted); font-size: var(--fs-meta); }
 
   .tab-ctx-menu, .cell-ctx-menu { min-width: 200px; padding: 6px; border-radius: 8px; background: var(--surface); box-shadow: var(--shadow-lg); }
-  .cell-ctx-menu [role="menuitem"] { min-height: 30px; padding: 0 10px; border-radius: 5px; font-size: var(--fs-body); }
+  .cell-ctx-menu [role="menuitem"] { display: flex; align-items: center; gap: 8px; min-height: 30px; padding: 0 10px; border-radius: 5px; font-size: var(--fs-body); }
   .cell-ctx-menu [role="menuitem"]:hover, .cell-ctx-menu [role="menuitem"]:focus { background: var(--surface2); color: var(--text); }
   .cell-ctx-menu [role="menuitem"].danger { color: var(--red); }
   .cell-ctx-menu [role="menuitem"].danger:hover, .cell-ctx-menu [role="menuitem"].danger:focus { background: var(--red-dim); color: var(--red); }
@@ -1966,7 +2021,7 @@ table.result-table th { position: sticky; top: 0; overflow: visible; }
   }
   .lg-addr { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .ledger-badge {
-    flex: none; display: inline-flex; align-items: center; height: 20px; padding: 0 8px; border-radius: 4px;
+    flex: none; display: inline-flex; align-items: center; gap: 4px; height: 20px; padding: 0 8px; border-radius: 4px;
     background: transparent; color: var(--text-muted); box-shadow: none;
     font-size: var(--fs-meta); font-weight: 650; text-transform: none; letter-spacing: 0;
   }
@@ -1986,15 +2041,19 @@ table.result-table th { position: sticky; top: 0; overflow: visible; }
   .sidebar-search { padding: 8px 8px 6px; }
   .sidebar-search input {
     height: var(--ctl-h); padding: 0 24px 0 29px; border-radius: 6px; font-size: var(--fs-body);
-    background: var(--bg) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%238a9bb0' stroke-width='1.6' stroke-linecap='round'%3E%3Ccircle cx='7' cy='7' r='4.2'/%3E%3Cpath d='m10.2 10.2 3.3 3.3'/%3E%3C/svg%3E") no-repeat 9px center / 14px;
+    background: var(--bg);
   }
+  .search-wrap > .search-ico { position: absolute; left: 9px; top: 50%; transform: translateY(-50%); color: var(--text-muted); pointer-events: none; }
   .sidebar-search .search-clear { right: 6px; }
   .counts-btn {
     display: inline-flex; align-items: center; gap: 6px; flex: none; height: 24px; padding: 0 6px;
     border-color: transparent; background: transparent; color: var(--text-muted); font-size: var(--fs-ctl);
   }
   .counts-btn:hover { background: var(--surface2); border-color: transparent; color: var(--text); }
-  .table-sidebar > .counts-btn { margin: 4px 10px 0; flex: none; }
+  .refresh-objects-btn { margin-left: auto; width: 24px; padding: 0; justify-content: center; }
+  .refresh-objects-btn[aria-busy="true"] { cursor: progress; color: var(--text); }
+  .refresh-objects-btn[aria-busy="true"] .ico { animation: spin 0.8s linear infinite; transform-origin: 50% 50%; }
+  @media (prefers-reduced-motion: reduce) { .refresh-objects-btn[aria-busy="true"] .ico { animation: none; opacity: 0.55; } }
   .table-list { padding: 2px 0 12px; }
   .schema-group {
     min-height: 28px; padding: 0 10px 0 8px; gap: 6px; border-radius: 0;
@@ -2003,12 +2062,7 @@ table.result-table th { position: sticky; top: 0; overflow: visible; }
   .schema-group.object-group, html[data-theme="light"] .schema-group.object-group { background: transparent; margin-top: 2px; }
   .schema-group.sub { min-height: 26px; padding-left: 20px; color: var(--text-2); font-weight: 600; }
   .schema-group:hover { background: var(--surface2); }
-  .schema-group .schema-chev, .schema-toggle { font-size: 0 !important; display: inline-flex; align-items: center; justify-content: center; width: 12px; height: 12px; flex: none; color: var(--text-muted); }
-  .schema-group .schema-chev::before, .schema-toggle::before {
-    content: ''; width: 5px; height: 5px; border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor;
-    transform: translateX(-1px) rotate(-45deg); transition: transform .12s ease;
-  }
-  .schema-group[aria-expanded="true"] > .schema-chev::before, .schema-toggle.open::before { transform: translateY(-1px) rotate(45deg); }
+  .schema-group .schema-chev, .schema-toggle { display: inline-flex; align-items: center; justify-content: center; width: 14px; height: 14px; flex: none; color: var(--text-muted); }
   .schema-group .schema-tcount { font-family: var(--font-ui); font-size: var(--fs-meta); font-weight: 500; color: var(--text-muted); font-variant-numeric: tabular-nums; }
   .table-row { position: relative; min-height: 26px; padding-left: 30px; }
   .table-row::before { content: ''; position: absolute; left: 25px; top: 0; bottom: 0; width: 1px; background: var(--border); opacity: .7; }
@@ -2022,7 +2076,7 @@ table.result-table th { position: sticky; top: 0; overflow: visible; }
   }
   .table-item:hover { background: var(--surface2); color: var(--text); }
   .table-item.active { background: var(--blue-dim); color: var(--text); font-weight: 600; box-shadow: inset 2px 0 0 var(--blue); }
-  .ti-ico { width: 13px; height: 13px; margin-right: 7px; vertical-align: -2px; color: var(--text-muted); }
+  .ti-ico { margin-right: 7px; color: var(--text-muted); }
   .table-row-count { font-size: var(--fs-meta); color: var(--text-muted); font-variant-numeric: tabular-nums; }
   .table-col-count { font-size: var(--fs-meta); line-height: 16px; border-radius: 4px; padding: 0 5px; }
   /* row actions appear where the pointer or keyboard is, so names keep the width */
@@ -2076,6 +2130,7 @@ table.result-table th { position: sticky; top: 0; overflow: visible; }
     background: var(--danger-fill); box-shadow: 0 0 0 3px color-mix(in srgb, var(--red) 25%, transparent);
   }
   .editor-toolbar .btn-danger[id$="CancelBtn"] { background: var(--red-dim); border-color: var(--red); color: var(--red); }
+  .editor-toolbar [id$="CancelBtn"] > .ico-fill { transform: scale(.8); }  /* a filled square reads heavier than Run's triangle */
   .editor-toolbar span.run-badge { flex: 0 0 auto; }
   .editor-toolbar .run-badge { align-items: center; gap: 6px; height: 22px; padding: 0 9px; margin-right: 6px; border-radius: 999px; font-size: var(--fs-meta); font-weight: 600; }
   .editor-toolbar .run-badge.modified, .editor-toolbar .run-badge.fresh, .editor-toolbar .run-badge.error { display: inline-flex; }
@@ -2150,9 +2205,11 @@ table.result-table th { position: sticky; top: 0; overflow: visible; }
   th:hover .th-stats-icon, th:focus-within .th-stats-icon { opacity: 1; }
   .th-filter {
     width: 0; min-width: 100%; height: 24px; margin-top: 5px; padding: 0 8px 0 24px; border: 1px solid transparent; border-radius: 4px;
-    background: transparent url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%237f8fa2' stroke-width='1.6' stroke-linejoin='round'%3E%3Cpath d='M2.6 3.4h10.8L9.2 8.5v4l-2.4 1.1V8.5z'/%3E%3C/svg%3E") no-repeat 7px center / 12px;
+    background: transparent;
     color: var(--text); font-size: var(--fs-meta); font-weight: 400; text-align: left;
   }
+  .th-filter-wrap { position: relative; display: block; }
+  .th-filter-ico { position: absolute; left: 7px; top: 50%; transform: translateY(-50%); color: var(--text-muted); pointer-events: none; }
   .th-filter:hover { border-color: var(--border); background-color: var(--bg); }
   .th-filter::placeholder { color: var(--text-muted); opacity: .85; }
   .th-filter:not(:placeholder-shown) { border-color: color-mix(in srgb, var(--blue) 55%, transparent); background-color: var(--blue-dim); }
@@ -2188,7 +2245,7 @@ table.result-table th { position: sticky; top: 0; overflow: visible; }
   }
   .empty-state strong { color: var(--text); font-size: var(--fs-body); font-weight: 600; }
   .empty-state > span { max-width: 52ch; font-size: var(--fs-ctl); line-height: 1.6; }
-  .empty-ico { width: 44px; height: 44px; margin-bottom: 6px; fill: none; stroke: var(--text-muted); stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; opacity: .45; }
+  .empty-ico { width: 44px; height: 44px; margin-bottom: 6px; color: var(--text-muted); stroke-width: 1; opacity: .45; }
   .empty-state kbd {
     padding: 1px 6px; border: 1px solid var(--border); border-bottom-width: 2px; border-radius: 4px;
     background: var(--surface2); color: var(--text); font-size: var(--fs-meta);
@@ -2204,7 +2261,6 @@ table.result-table th { position: sticky; top: 0; overflow: visible; }
   .toast-error { --tone: var(--red); }
   .toast-info { --tone: var(--blue); }
   .toast-ico { display: inline-flex; color: var(--tone, var(--blue)); }
-  .toast-ico .ico { width: 16px; height: 16px; }
   .toast-action { border-color: var(--border); border-radius: 5px; padding: 3px 9px; color: var(--text); font-weight: 600; }
   .toast-action:hover { background: var(--border); }
 
@@ -2243,7 +2299,6 @@ table.result-table th { position: sticky; top: 0; overflow: visible; }
   @container (max-width: 760px) {
     .panel-header .pool-status, .panel-header .recent-dbs { display: none; }
     #pgDisconnectBtn > span { display: none; }
-    #pgDisconnectBtn .ico { margin: 0; }
     .panel-header > .pg-db-select { min-width: 140px; }
   }
   @container (max-width: 720px) {
@@ -2297,7 +2352,7 @@ table.result-table th { position: sticky; top: 0; overflow: visible; }
   .cell-ctx-menu, .tab-ctx-menu { max-height: calc(100vh - 16px); overflow-y: auto; overscroll-behavior: contain; }
   @keyframes results-fs-in { from { opacity: 0; transform: scale(.992); } }
   @media (prefers-reduced-motion: reduce) { .results-area.results-fullscreen { animation: none; } }
-  @media (prefers-reduced-motion: reduce) { .schema-group .schema-chev::before, .schema-toggle::before { transition: none; } }
+  @media (prefers-reduced-motion: reduce) { .chev-rot { transition: none; } }
 
   /* ════════════════════════════════════════════════════════════════════════
      Design pass 4 — graphite workbench
@@ -2443,6 +2498,7 @@ table.result-table th { position: sticky; top: 0; overflow: visible; }
 </style>
 </head>
 <body>
+<script src="/icons.js"></script>
 
 <section id="startupError" class="startup-error" role="alert" aria-live="assertive" tabindex="-1" hidden>
   <strong>SQL Management could not start the query editor.</strong>
@@ -2452,7 +2508,7 @@ table.result-table th { position: sticky; top: 0; overflow: visible; }
 
 <!-- ── Header ─────────────────────────────────────────────── -->
 <header id="appHeader">
-  <span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 16 16"><ellipse cx="8" cy="4" rx="4.6" ry="1.9"/><path d="M3.4 4v8c0 1 2 1.9 4.6 1.9s4.6-.9 4.6-1.9V4M3.4 8c0 1 2 1.9 4.6 1.9s4.6-.9 4.6-1.9"/></svg></span>
+  <span class="brand-mark" aria-hidden="true"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-database"/></svg></span>
   <h1>SQL Management</h1>
   <span class="subtitle" id="appVersion" title="Deployed version" style="opacity:.55"></span>
   <div class="mode-selector" role="group" aria-label="Connection view">
@@ -2464,22 +2520,22 @@ table.result-table th { position: sticky; top: 0; overflow: visible; }
        stays visible in every view. Clicking it opens pg_stat_activity. -->
   <span class="pool-status" id="headerPgClients" onclick="toggleClientsPanel()" title="PostgreSQL clients — click to view" style="cursor:pointer;margin-right:8px"></span>
   <div class="app-menu-wrap">
-    <button class="btn btn-secondary btn-sm" id="appToolsBtn" type="button" aria-haspopup="menu" aria-controls="appToolsMenu" aria-expanded="false" onclick="toggleAppMenu('appToolsMenu', this)">Tools<svg class="ico ico-chev" viewBox="0 0 16 16" aria-hidden="true"><path d="m4.5 6.5 3.5 3.5 3.5-3.5"/></svg></button>
+    <button class="btn btn-secondary btn-sm" id="appToolsBtn" type="button" aria-haspopup="menu" aria-controls="appToolsMenu" aria-expanded="false" onclick="toggleAppMenu('appToolsMenu', this)">Tools<svg class="ico ico-xs ico-chev" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-chevron-down"/></svg></button>
     <div class="app-menu" id="appToolsMenu" role="menu" hidden>
-      <button type="button" role="menuitem" data-ico="admin" onclick="MsAdmin.open()">SQL Server Admin</button>
-      <button type="button" role="menuitem" data-ico="admin" onclick="PgAdmin.open()">PostgreSQL Admin</button>
-      <button type="button" role="menuitem" data-ico="decompress" onclick="openDecompressTool()">Decompress</button>
-      <button type="button" role="menuitem" data-ico="textdiff" onclick="openCompareTool()">Text compare</button>
-      <button type="button" role="menuitem" data-ico="compare" id="compareResultsBtn" onclick="openCompare()">Compare results</button>
-      <button type="button" role="menuitem" data-ico="library" onclick="openSavedQueries()">Query library</button>
+      <button type="button" role="menuitem" onclick="MsAdmin.open()"><svg class="ico ico-sm" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-server-cog"/></svg>SQL Server Admin</button>
+      <button type="button" role="menuitem" onclick="PgAdmin.open()"><svg class="ico ico-sm" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-server-cog"/></svg>PostgreSQL Admin</button>
+      <button type="button" role="menuitem" onclick="openDecompressTool()"><svg class="ico ico-sm" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-package-open"/></svg>Decompress</button>
+      <button type="button" role="menuitem" onclick="openCompareTool()"><svg class="ico ico-sm" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-file-diff"/></svg>Text compare</button>
+      <button type="button" role="menuitem" id="compareResultsBtn" onclick="openCompare()"><svg class="ico ico-sm" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-git-compare-arrows"/></svg>Compare results</button>
+      <button type="button" role="menuitem" onclick="openSavedQueries()"><svg class="ico ico-sm" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-library-big"/></svg>Query library</button>
       <hr class="app-menu-sep" role="separator">
-      <button type="button" role="menuitem" data-ico="export" onclick="exportWorkspace()">Export workspace</button>
-      <button type="button" role="menuitem" data-ico="import" onclick="document.getElementById('workspaceImportInput').click()">Import workspace</button>
-      <button type="button" role="menuitem" data-ico="restore" onclick="restoreWorkspaceBackup()">Restore pre-import backup</button>
+      <button type="button" role="menuitem" onclick="exportWorkspace()"><svg class="ico ico-sm" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-file-up"/></svg>Export workspace</button>
+      <button type="button" role="menuitem" onclick="document.getElementById('workspaceImportInput').click()"><svg class="ico ico-sm" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-file-down"/></svg>Import workspace</button>
+      <button type="button" role="menuitem" onclick="restoreWorkspaceBackup()"><svg class="ico ico-sm" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-rotate-ccw"/></svg>Restore pre-import backup</button>
       <span class="app-menu-note">Backups never include passwords.</span>
       <hr class="app-menu-sep" role="separator">
-      <button type="button" role="menuitem" data-ico="keys" onclick="openShortcutsHelp()">Keyboard shortcuts</button>
-      <button type="button" role="menuitem" data-ico="theme-system" id="themeToggleBtn" onclick="cycleTheme()">Theme</button>
+      <button type="button" role="menuitem" onclick="openShortcutsHelp()"><svg class="ico ico-sm" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-keyboard"/></svg>Keyboard shortcuts</button>
+      <button type="button" role="menuitem" id="themeToggleBtn" onclick="cycleTheme()"><svg class="ico ico-sm" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-monitor"/></svg>Theme</button>
     </div>
     <input id="workspaceImportInput" type="file" accept="application/json,.json" hidden onchange="previewWorkspaceImport(this.files[0])">
   </div>
@@ -2499,11 +2555,11 @@ table.result-table th { position: sticky; top: 0; overflow: visible; }
             <button id="cgQ"    class="clients-tab"        onclick="setClientsView('query')">Query</button>
           </div>
           <div style="flex:1"></div>
-          <button class="btn btn-secondary btn-sm" id="killIdleBtn" onclick="killIdlePg()" title="Terminate all idle server connections"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="5.6"/><path d="M5.4 8.2 7.9 10.6M10.6 8.2 8.1 10.6"/></svg>Kill idle</button>
-          <button class="btn btn-danger btn-sm" id="killAllBtn" onclick="killAllPg()" title="Terminate ALL server connections except this one"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="5.6"/><path d="M5.4 8.2 7.9 10.6M10.6 8.2 8.1 10.6"/></svg>Kill all</button>
-          <button class="btn btn-danger btn-sm" onclick="disconnectPg()" title="Release this app's local pool"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.2v5.4"/><path d="M4.9 4.4a4.7 4.7 0 1 0 6.2 0"/></svg>Disconnect</button>
-          <button class="btn btn-secondary btn-sm" id="clientsExpandBtn" aria-label="Expand connected clients" onclick="toggleClientsExpand()" title="Expand">⤢</button>
-          <button class="btn btn-secondary btn-sm" aria-label="Close connected clients" onclick="toggleClientsPanel()">✕</button>
+          <button class="btn btn-secondary btn-sm" id="killIdleBtn" onclick="killIdlePg()" title="Terminate all idle server connections"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-circle-x"/></svg>Kill idle</button>
+          <button class="btn btn-danger btn-sm" id="killAllBtn" onclick="killAllPg()" title="Terminate ALL server connections except this one"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-circle-x"/></svg>Kill all</button>
+          <button class="btn btn-danger btn-sm" onclick="disconnectPg()" title="Release this app's local pool"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-power"/></svg>Disconnect</button>
+          <button class="btn btn-secondary btn-sm" id="clientsExpandBtn" aria-label="Expand connected clients" onclick="toggleClientsExpand()" title="Expand"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-maximize"/></svg></button>
+          <button class="btn btn-secondary btn-sm" aria-label="Close connected clients" onclick="toggleClientsPanel()"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-x"/></svg></button>
         </div>
         <div id="clientsTable" class="clients-panel-body"></div>
       </div>
@@ -2520,12 +2576,12 @@ table.result-table th { position: sticky; top: 0; overflow: visible; }
         <select class="pg-db-select" id="msDbSelect" onchange="onMsDbChange(this.value)">
           <option value="">Loading databases…</option>
         </select>
-        <button type="button" class="btn btn-secondary btn-sm" id="msDbMenuBtn" aria-label="Database actions" aria-haspopup="menu" title="Database actions" onclick="showDatabaseActions(event,'ms')">⋯</button>
+        <button type="button" class="btn btn-secondary btn-sm" id="msDbMenuBtn" aria-label="Database actions" aria-haspopup="menu" title="Database actions" onclick="showDatabaseActions(event,'ms')"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-ellipsis"/></svg></button>
         <div class="recent-dbs" id="msRecentDbs"></div>
-        <button class="btn btn-secondary btn-sm" aria-label="SQL Server connection settings" onclick="openPanelConnModal('ms')" title="Connection settings"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="2.1"/><path d="M8 1.9v1.7M8 12.4v1.7M1.9 8h1.7M12.4 8h1.7M3.7 3.7l1.2 1.2M11.1 11.1l1.2 1.2M3.7 12.3l1.2-1.2M11.1 4.9l1.2-1.2"/></svg></button>
+        <button class="btn btn-secondary btn-sm" aria-label="SQL Server connection settings" onclick="openPanelConnModal('ms')" title="Connection settings"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-settings"/></svg></button>
         <span class="health-dot" id="msHealth" title="Connection health">—</span>
         <span class="pool-status" id="msPoolStatus"></span>
-        <button class="btn btn-secondary btn-sm" aria-label="Toggle SQL Server table browser" onclick="toggleSidebar('ms')" title="Toggle table browser"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><rect x="2.4" y="2.8" width="11.2" height="10.4" rx="1.8"/><path d="M6.2 2.8v10.4"/></svg></button>
+        <button class="btn btn-secondary btn-sm" aria-label="Toggle SQL Server table browser" onclick="toggleSidebar('ms')" title="Toggle table browser"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-panel-left"/></svg></button>
       </div>
       <div class="connection-ledger" id="msLedger" aria-live="polite">
         <span class="ledger-badge" id="msLedgerEnv">Standard</span>
@@ -2538,11 +2594,12 @@ table.result-table th { position: sticky; top: 0; overflow: visible; }
         <div class="table-sidebar" id="msSidebar">
           <div class="sidebar-search">
             <div class="search-wrap">
-              <input type="text" placeholder="Search tables/columns…" oninput="filterTables('ms', this.value)" onkeydown="sidebarKeyNav('ms', event)" id="msSearch">
-              <button class="search-clear" type="button" aria-label="Clear table search" title="Clear" onclick="clearTableSearch('ms')">×</button>
+              <svg class="ico ico-sm search-ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-search"/></svg><input type="text" placeholder="Search tables/columns…" oninput="filterTables('ms', this.value)" onkeydown="sidebarKeyNav('ms', event)" id="msSearch">
+              <button class="search-clear" type="button" aria-label="Clear table search" title="Clear" onclick="clearTableSearch('ms')"><svg class="ico ico-xs" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-x"/></svg></button>
             </div>
             <div style="display:flex;gap:4px;margin-top:4px">
-              <button class="history-btn counts-btn" onclick="loadRowCounts('ms')" title="Fetch row counts for all tables"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M5.6 2.8 4.6 13.2M11.4 2.8l-1 10.4M3 6h10.2M2.8 10h10.2"/></svg><span>Row counts</span></button>
+              <button class="history-btn counts-btn" onclick="loadRowCounts('ms')" title="Fetch row counts for all tables"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-hash"/></svg><span>Row counts</span></button>
+              <button class="history-btn counts-btn refresh-objects-btn" onclick="refreshObjects('ms')" aria-label="Refresh tables, views and functions" title="Refresh objects"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-refresh-cw"/></svg></button>
             </div>
           </div>
         <div class="table-list" id="msTableList" role="tree" aria-label="SQL Server objects">
@@ -2551,24 +2608,24 @@ table.result-table th { position: sticky; top: 0; overflow: visible; }
         </div>
         <div class="sidebar-resize" id="msSidebarResize" role="separator" aria-orientation="vertical" aria-label="Resize SQL Server table browser" aria-valuemin="120" aria-valuemax="500" aria-valuenow="240" tabindex="0" onkeydown="resizeByKeyboard(event,this)" title="Drag to resize sidebar"></div>
         <div class="editor-area">
-          <div class="editor-fs-head"><span class="efs-target" aria-live="polite"></span><span class="efs-hint"><kbd>Esc</kbd>to exit</span><button type="button" class="btn btn-secondary btn-sm efs-close" id="msEditorFullCloseBtn" onclick="closeEditorFullscreen()" title="Exit full window (Esc)"><svg class="ico fs-ico-restore" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.8 6h2.4A.8.8 0 0 0 6 5.2V2.8M13.2 6h-2.4a.8.8 0 0 1-.8-.8V2.8M2.8 10h2.4a.8.8 0 0 1 .8.8v2.4M13.2 10h-2.4a.8.8 0 0 0-.8.8v2.4"/></svg><span>Exit full window</span></button></div>
+          <div class="editor-fs-head"><span class="efs-target" aria-live="polite"></span><span class="efs-hint"><kbd>Esc</kbd>to exit</span><button type="button" class="btn btn-secondary btn-sm efs-close" id="msEditorFullCloseBtn" onclick="closeEditorFullscreen()" title="Exit full window (Esc)"><svg class="ico fs-ico-restore" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-minimize"/></svg><span>Exit full window</span></button></div>
           <div class="tab-bar" id="msTabBar" role="tablist" aria-label="SQL Server query tabs"></div>
           <div class="editor-wrapper">
             <div class="editor-toolbar">
-              <button class="btn btn-primary btn-sm run-btn" onclick="executeMs()" id="msExecBtn" title="Run query (Ctrl+Enter)"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 3.2v9.6L12.6 8z" fill="currentColor" stroke="none"/></svg><span>Run</span><kbd>Ctrl&nbsp;&crarr;</kbd></button>
-              <button class="btn btn-danger btn-sm" onclick="cancelMs()" id="msCancelBtn" style="display:none" title="Cancel running query"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><rect x="4" y="4" width="8" height="8" rx="1.5" fill="currentColor" stroke="none"/></svg><span>Cancel</span></button>
+              <button class="btn btn-primary btn-sm run-btn" onclick="executeMs()" id="msExecBtn" title="Run query (Ctrl+Enter)"><svg class="ico ico-fill" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-play"/></svg><span>Run</span><kbd>Ctrl&nbsp;&crarr;</kbd></button>
+              <button class="btn btn-danger btn-sm" onclick="cancelMs()" id="msCancelBtn" style="display:none" title="Cancel running query"><svg class="ico ico-fill" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-square"/></svg><span>Cancel</span></button>
               <i class="tb-sep" aria-hidden="true"></i>
-              <button class="history-btn" onclick="toggleHistory('ms', event)" title="Query history"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="5.6"/><path d="M8 4.9V8l2.1 1.4"/></svg><span>History</span></button>
-              <button class="history-btn" onclick="toggleSnippets('ms', event)" title="SQL Snippets"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M6.2 2.8c-1.5 0-1.7.9-1.7 2.2v1.2c0 .9-.5 1.5-1.5 1.8 1 .3 1.5.9 1.5 1.8V11c0 1.3.2 2.2 1.7 2.2M9.8 2.8c1.5 0 1.7.9 1.7 2.2v1.2c0 .9.5 1.5 1.5 1.8-1 .3-1.5.9-1.5 1.8V11c0 1.3-.2 2.2-1.7 2.2"/></svg><span>Snippets</span></button>
+              <button class="history-btn" onclick="toggleHistory('ms', event)" title="Query history"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-history"/></svg><span>History</span></button>
+              <button class="history-btn" onclick="toggleSnippets('ms', event)" title="SQL Snippets"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-braces"/></svg><span>Snippets</span></button>
               <i class="tb-sep" aria-hidden="true"></i>
-              <button class="history-btn" onclick="formatSql('ms')" title="Format SQL (Shift+Ctrl+F)"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 4h11M2.5 8h7M2.5 12h9"/></svg><span>Format</span></button>
-              <label class="history-btn" style="cursor:pointer" title="Open .sql file"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 4.6A1.6 1.6 0 0 1 3.6 3h2.7l1.4 1.6h4.7A1.6 1.6 0 0 1 14 6.2v5.2a1.6 1.6 0 0 1-1.6 1.6H3.6A1.6 1.6 0 0 1 2 11.4z"/></svg><span>Open</span><input type="file" accept=".sql,.txt" style="display:none" onchange="openSqlFile('ms',this)"></label>
-              <button class="history-btn" onclick="saveSqlFile('ms')" title="Download .sql"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.6v7.2M5.2 7.2 8 10l2.8-2.8M3 13h10"/></svg><span>Save .sql</span></button>
-              <button class="history-btn" onclick="explainSide('ms')" title="Query plan — estimated plan (SQL Server) / EXPLAIN (PostgreSQL)"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.2"/><path d="m10.2 10.2 3.3 3.3"/></svg><span>Explain</span></button>
+              <button class="history-btn" onclick="formatSql('ms')" title="Format SQL (Shift+Ctrl+F)"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-wand-sparkles"/></svg><span>Format</span></button>
+              <label class="history-btn" style="cursor:pointer" title="Open .sql file"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-folder-open"/></svg><span>Open</span><input type="file" accept=".sql,.txt" style="display:none" onchange="openSqlFile('ms',this)"></label>
+              <button class="history-btn" onclick="saveSqlFile('ms')" title="Download .sql"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-download"/></svg><span>Save .sql</span></button>
+              <button class="history-btn" onclick="explainSide('ms')" title="Query plan — estimated plan (SQL Server) / EXPLAIN (PostgreSQL)"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-list-tree"/></svg><span>Explain</span></button>
               <i class="tb-spacer" aria-hidden="true"></i>
               <span id="msRunBadge" class="run-badge"></span>
-              <button class="btn btn-danger btn-sm btn-quiet" onclick="clearMs()" title="Clear the editor"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="m4.2 4.2 7.6 7.6M11.8 4.2l-7.6 7.6"/></svg><span>Clear</span></button>
-              <button class="history-btn editor-full-btn" id="msEditorFullBtn" type="button" aria-label="Edit query full window" aria-pressed="false" title="Edit query full window" onclick="toggleEditorFullscreen('ms',this)"><svg class="ico fs-ico-expand" viewBox="0 0 16 16" aria-hidden="true"><path d="M6 2.8H3.6a.8.8 0 0 0-.8.8V6M10 2.8h2.4a.8.8 0 0 1 .8.8V6M6 13.2H3.6a.8.8 0 0 1-.8-.8V10M10 13.2h2.4a.8.8 0 0 0 .8-.8V10"/></svg><svg class="ico fs-ico-restore" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.8 6h2.4A.8.8 0 0 0 6 5.2V2.8M13.2 6h-2.4a.8.8 0 0 1-.8-.8V2.8M2.8 10h2.4a.8.8 0 0 1 .8.8v2.4M13.2 10h-2.4a.8.8 0 0 0-.8.8v2.4"/></svg></button>
+              <button class="btn btn-danger btn-sm btn-quiet" onclick="clearMs()" title="Clear the editor"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-eraser"/></svg><span>Clear</span></button>
+              <button class="history-btn editor-full-btn" id="msEditorFullBtn" type="button" aria-label="Edit query full window" aria-pressed="false" title="Edit query full window" onclick="toggleEditorFullscreen('ms',this)"><svg class="ico fs-ico-expand" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-maximize"/></svg><svg class="ico fs-ico-restore" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-minimize"/></svg></button>
             </div>
           </div>
           <div class="cm-editor-wrap" id="msSqlEditor"></div>
@@ -2589,16 +2646,16 @@ table.result-table th { position: sticky; top: 0; overflow: visible; }
               <div class="find-in-results">
                 <div class="find-wrap">
                   <input type="text" id="msFindInput" placeholder="Find in results…" oninput="scheduleGlobalFilter('ms',this.value)" title="Search across all columns">
-                  <button class="find-clear" type="button" aria-label="Clear result filter" onclick="clearGlobalFilter('ms')" title="Clear">×</button>
+                  <button class="find-clear" type="button" aria-label="Clear result filter" onclick="clearGlobalFilter('ms')" title="Clear"><svg class="ico ico-xs" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-x"/></svg></button>
                 </div>
               </div>
               <span class="cell-preview" id="msCellPreview" title="Click a cell to preview its value"></span>
-              <span class="export-group" role="group" aria-label="CSV"><span class="export-label">CSV</span><button class="export-btn" id="msCopyBtn" onclick="copyCSV('ms')" title="Copy as CSV" aria-label="Copy as CSV"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><rect x="5.4" y="5.4" width="7.6" height="7.6" rx="1.6"/><path d="M10.6 5.4V4.2A1.6 1.6 0 0 0 9 2.6H4.2A1.6 1.6 0 0 0 2.6 4.2V9A1.6 1.6 0 0 0 4.2 10.6h1.2"/></svg></button><button class="export-btn" id="msDownloadBtn" onclick="downloadCSV('ms')" title="Download CSV" aria-label="Download CSV"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.6v7.2M5.2 7.2 8 10l2.8-2.8M3 13h10"/></svg></button></span>
-              <span class="export-group" role="group" aria-label="JSON"><span class="export-label">JSON</span><button class="export-btn" id="msCopyJsonBtn" onclick="copyJSON('ms')" title="Copy as JSON" aria-label="Copy as JSON"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><rect x="5.4" y="5.4" width="7.6" height="7.6" rx="1.6"/><path d="M10.6 5.4V4.2A1.6 1.6 0 0 0 9 2.6H4.2A1.6 1.6 0 0 0 2.6 4.2V9A1.6 1.6 0 0 0 4.2 10.6h1.2"/></svg></button><button class="export-btn" id="msDownloadJsonBtn" onclick="downloadJSON('ms')" title="Download JSON" aria-label="Download JSON"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.6v7.2M5.2 7.2 8 10l2.8-2.8M3 13h10"/></svg></button></span>
-              <button class="export-btn export-chart" id="msChartBtn" onclick="openChart('ms')" title="Chart these results"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 13V8.5M8 13V3.5M12.5 13V6.5"/></svg><span>Chart</span></button><button class="export-btn export-more" id="msMoreBtn" type="button" aria-label="Result actions" title="More result actions" onclick="showResultActions(event,'ms')"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><circle cx="3.6" cy="8" r="1" fill="currentColor" stroke="none"/><circle cx="8" cy="8" r="1" fill="currentColor" stroke="none"/><circle cx="12.4" cy="8" r="1" fill="currentColor" stroke="none"/></svg></button><button class="export-btn export-full" id="msFullBtn" type="button" aria-label="View results full window" title="View results full window" onclick="toggleResultsFullscreen('ms',this)"><svg class="ico fs-ico-expand" viewBox="0 0 16 16" aria-hidden="true"><path d="M6 2.8H3.6a.8.8 0 0 0-.8.8V6M10 2.8h2.4a.8.8 0 0 1 .8.8V6M6 13.2H3.6a.8.8 0 0 1-.8-.8V10M10 13.2h2.4a.8.8 0 0 0 .8-.8V10"/></svg><svg class="ico fs-ico-restore" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.8 6h2.4A.8.8 0 0 0 6 5.2V2.8M13.2 6h-2.4a.8.8 0 0 1-.8-.8V2.8M2.8 10h2.4a.8.8 0 0 1 .8.8v2.4M13.2 10h-2.4a.8.8 0 0 0-.8.8v2.4"/></svg></button><button class="export-btn results-fs-close" id="msFullCloseBtn" type="button" aria-label="Close full window results" title="Close full window (Esc)" onclick="closeResultsFullscreen()"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="m4.2 4.2 7.6 7.6M11.8 4.2l-7.6 7.6"/></svg><span>Close</span></button>
+              <span class="export-group" role="group" aria-label="CSV"><span class="export-label">CSV</span><button class="export-btn" id="msCopyBtn" onclick="copyCSV('ms')" title="Copy as CSV" aria-label="Copy as CSV"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-copy"/></svg></button><button class="export-btn" id="msDownloadBtn" onclick="downloadCSV('ms')" title="Download CSV" aria-label="Download CSV"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-download"/></svg></button></span>
+              <span class="export-group" role="group" aria-label="JSON"><span class="export-label">JSON</span><button class="export-btn" id="msCopyJsonBtn" onclick="copyJSON('ms')" title="Copy as JSON" aria-label="Copy as JSON"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-copy"/></svg></button><button class="export-btn" id="msDownloadJsonBtn" onclick="downloadJSON('ms')" title="Download JSON" aria-label="Download JSON"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-download"/></svg></button></span>
+              <button class="export-btn export-chart" id="msChartBtn" onclick="openChart('ms')" title="Chart these results"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-chart-column"/></svg><span>Chart</span></button><button class="export-btn export-more" id="msMoreBtn" type="button" aria-label="Result actions" title="More result actions" onclick="showResultActions(event,'ms')"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-ellipsis"/></svg></button><button class="export-btn export-full" id="msFullBtn" type="button" aria-label="View results full window" title="View results full window" onclick="toggleResultsFullscreen('ms',this)"><svg class="ico fs-ico-expand" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-maximize"/></svg><svg class="ico fs-ico-restore" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-minimize"/></svg></button><button class="export-btn results-fs-close" id="msFullCloseBtn" type="button" aria-label="Close full window results" title="Close full window (Esc)" onclick="closeResultsFullscreen()"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-x"/></svg><span>Close</span></button>
             </div>
             <div class="results-scroll" id="msResults" role="tabpanel">
-              <div class="empty-state"><svg class="empty-ico" viewBox="0 0 48 48" aria-hidden="true"><rect x="7" y="9" width="34" height="30" rx="4"/><path d="M7 17h34M17 17v22M7 25h34"/></svg><strong>No results yet</strong><span>Press <kbd>Ctrl</kbd> <kbd>Enter</kbd> to run the query above, or pick a table on the left to preview its rows.</span></div>
+              <div class="empty-state"><svg class="ico empty-ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-table"/></svg><strong>No results yet</strong><span>Press <kbd>Ctrl</kbd> <kbd>Enter</kbd> to run the query above, or pick a table on the left to preview its rows.</span></div>
             </div>
           </div>
         </div>
@@ -2616,13 +2673,13 @@ table.result-table th { position: sticky; top: 0; overflow: visible; }
         <select class="pg-db-select" id="pgDbSelect" onchange="onPgDbChange(this.value)">
           <option value="">Loading databases…</option>
         </select>
-        <button type="button" class="btn btn-secondary btn-sm" id="pgDbMenuBtn" aria-label="Database actions" aria-haspopup="menu" title="Database actions" onclick="showDatabaseActions(event,'pg')">⋯</button>
+        <button type="button" class="btn btn-secondary btn-sm" id="pgDbMenuBtn" aria-label="Database actions" aria-haspopup="menu" title="Database actions" onclick="showDatabaseActions(event,'pg')"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-ellipsis"/></svg></button>
         <div class="recent-dbs" id="pgRecentDbs"></div>
-        <button class="btn btn-secondary btn-sm" aria-label="PostgreSQL connection settings" onclick="openPanelConnModal('pg')" title="Connection settings"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="2.1"/><path d="M8 1.9v1.7M8 12.4v1.7M1.9 8h1.7M12.4 8h1.7M3.7 3.7l1.2 1.2M11.1 11.1l1.2 1.2M3.7 12.3l1.2-1.2M11.1 4.9l1.2-1.2"/></svg></button>
+        <button class="btn btn-secondary btn-sm" aria-label="PostgreSQL connection settings" onclick="openPanelConnModal('pg')" title="Connection settings"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-settings"/></svg></button>
         <span class="health-dot" id="pgHealth" title="Connection health">—</span>
         <span class="pool-status" id="pgPoolStatus" onclick="toggleClientsPanel()" title="Click to view connected clients" style="cursor:pointer"></span>
-        <button class="btn btn-danger btn-sm" id="pgDisconnectBtn" onclick="disconnectPg()" title="Release pool" style="display:none"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.2v5.4"/><path d="M4.9 4.4a4.7 4.7 0 1 0 6.2 0"/></svg><span>Disconnect</span></button>
-        <button class="btn btn-secondary btn-sm" aria-label="Toggle PostgreSQL table browser" onclick="toggleSidebar('pg')" title="Toggle table browser"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><rect x="2.4" y="2.8" width="11.2" height="10.4" rx="1.8"/><path d="M6.2 2.8v10.4"/></svg></button>
+        <button class="btn btn-danger btn-sm" id="pgDisconnectBtn" onclick="disconnectPg()" title="Release pool" style="display:none"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-power"/></svg><span>Disconnect</span></button>
+        <button class="btn btn-secondary btn-sm" aria-label="Toggle PostgreSQL table browser" onclick="toggleSidebar('pg')" title="Toggle table browser"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-panel-left"/></svg></button>
       </div>
       <div class="connection-ledger" id="pgLedger" aria-live="polite">
         <span class="ledger-badge" id="pgLedgerEnv">Standard</span>
@@ -2635,11 +2692,12 @@ table.result-table th { position: sticky; top: 0; overflow: visible; }
         <div class="table-sidebar" id="pgSidebar">
           <div class="sidebar-search">
             <div class="search-wrap">
-              <input type="text" placeholder="Search tables/columns…" oninput="filterTables('pg', this.value)" onkeydown="sidebarKeyNav('pg', event)" id="pgSearch">
-              <button class="search-clear" type="button" aria-label="Clear table search" title="Clear" onclick="clearTableSearch('pg')">×</button>
+              <svg class="ico ico-sm search-ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-search"/></svg><input type="text" placeholder="Search tables/columns…" oninput="filterTables('pg', this.value)" onkeydown="sidebarKeyNav('pg', event)" id="pgSearch">
+              <button class="search-clear" type="button" aria-label="Clear table search" title="Clear" onclick="clearTableSearch('pg')"><svg class="ico ico-xs" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-x"/></svg></button>
             </div>
             <div style="display:flex;gap:4px;margin-top:4px">
-              <button class="history-btn counts-btn" onclick="loadRowCounts('pg')" title="Fetch row counts for all tables"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M5.6 2.8 4.6 13.2M11.4 2.8l-1 10.4M3 6h10.2M2.8 10h10.2"/></svg><span>Row counts</span></button>
+              <button class="history-btn counts-btn" onclick="loadRowCounts('pg')" title="Fetch row counts for all tables"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-hash"/></svg><span>Row counts</span></button>
+              <button class="history-btn counts-btn refresh-objects-btn" onclick="refreshObjects('pg')" aria-label="Refresh tables, views and functions" title="Refresh objects"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-refresh-cw"/></svg></button>
             </div>
           </div>
         <div class="table-list" id="pgTableList" role="tree" aria-label="PostgreSQL objects">
@@ -2648,24 +2706,24 @@ table.result-table th { position: sticky; top: 0; overflow: visible; }
         </div>
         <div class="sidebar-resize" id="pgSidebarResize" role="separator" aria-orientation="vertical" aria-label="Resize PostgreSQL table browser" aria-valuemin="120" aria-valuemax="500" aria-valuenow="240" tabindex="0" onkeydown="resizeByKeyboard(event,this)" title="Drag to resize sidebar"></div>
         <div class="editor-area">
-          <div class="editor-fs-head"><span class="efs-target" aria-live="polite"></span><span class="efs-hint"><kbd>Esc</kbd>to exit</span><button type="button" class="btn btn-secondary btn-sm efs-close" id="pgEditorFullCloseBtn" onclick="closeEditorFullscreen()" title="Exit full window (Esc)"><svg class="ico fs-ico-restore" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.8 6h2.4A.8.8 0 0 0 6 5.2V2.8M13.2 6h-2.4a.8.8 0 0 1-.8-.8V2.8M2.8 10h2.4a.8.8 0 0 1 .8.8v2.4M13.2 10h-2.4a.8.8 0 0 0-.8.8v2.4"/></svg><span>Exit full window</span></button></div>
+          <div class="editor-fs-head"><span class="efs-target" aria-live="polite"></span><span class="efs-hint"><kbd>Esc</kbd>to exit</span><button type="button" class="btn btn-secondary btn-sm efs-close" id="pgEditorFullCloseBtn" onclick="closeEditorFullscreen()" title="Exit full window (Esc)"><svg class="ico fs-ico-restore" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-minimize"/></svg><span>Exit full window</span></button></div>
           <div class="tab-bar" id="pgTabBar" role="tablist" aria-label="PostgreSQL query tabs"></div>
           <div class="editor-wrapper">
             <div class="editor-toolbar">
-              <button class="btn btn-primary btn-sm run-btn" onclick="executePg()" id="pgExecBtn" title="Run query (Ctrl+Enter)"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 3.2v9.6L12.6 8z" fill="currentColor" stroke="none"/></svg><span>Run</span><kbd>Ctrl&nbsp;&crarr;</kbd></button>
-              <button class="btn btn-danger btn-sm" onclick="cancelPg()" id="pgCancelBtn" style="display:none" title="Cancel running query"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><rect x="4" y="4" width="8" height="8" rx="1.5" fill="currentColor" stroke="none"/></svg><span>Cancel</span></button>
+              <button class="btn btn-primary btn-sm run-btn" onclick="executePg()" id="pgExecBtn" title="Run query (Ctrl+Enter)"><svg class="ico ico-fill" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-play"/></svg><span>Run</span><kbd>Ctrl&nbsp;&crarr;</kbd></button>
+              <button class="btn btn-danger btn-sm" onclick="cancelPg()" id="pgCancelBtn" style="display:none" title="Cancel running query"><svg class="ico ico-fill" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-square"/></svg><span>Cancel</span></button>
               <i class="tb-sep" aria-hidden="true"></i>
-              <button class="history-btn" onclick="toggleHistory('pg', event)" title="Query history"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="5.6"/><path d="M8 4.9V8l2.1 1.4"/></svg><span>History</span></button>
-              <button class="history-btn" onclick="toggleSnippets('pg', event)" title="SQL Snippets"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M6.2 2.8c-1.5 0-1.7.9-1.7 2.2v1.2c0 .9-.5 1.5-1.5 1.8 1 .3 1.5.9 1.5 1.8V11c0 1.3.2 2.2 1.7 2.2M9.8 2.8c1.5 0 1.7.9 1.7 2.2v1.2c0 .9.5 1.5 1.5 1.8-1 .3-1.5.9-1.5 1.8V11c0 1.3-.2 2.2-1.7 2.2"/></svg><span>Snippets</span></button>
+              <button class="history-btn" onclick="toggleHistory('pg', event)" title="Query history"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-history"/></svg><span>History</span></button>
+              <button class="history-btn" onclick="toggleSnippets('pg', event)" title="SQL Snippets"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-braces"/></svg><span>Snippets</span></button>
               <i class="tb-sep" aria-hidden="true"></i>
-              <button class="history-btn" onclick="formatSql('pg')" title="Format SQL (Shift+Ctrl+F)"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 4h11M2.5 8h7M2.5 12h9"/></svg><span>Format</span></button>
-              <label class="history-btn" style="cursor:pointer" title="Open .sql file"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 4.6A1.6 1.6 0 0 1 3.6 3h2.7l1.4 1.6h4.7A1.6 1.6 0 0 1 14 6.2v5.2a1.6 1.6 0 0 1-1.6 1.6H3.6A1.6 1.6 0 0 1 2 11.4z"/></svg><span>Open</span><input type="file" accept=".sql,.txt" style="display:none" onchange="openSqlFile('pg',this)"></label>
-              <button class="history-btn" onclick="saveSqlFile('pg')" title="Download .sql"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.6v7.2M5.2 7.2 8 10l2.8-2.8M3 13h10"/></svg><span>Save .sql</span></button>
-              <button class="history-btn" onclick="explainSide('pg')" title="Query plan — estimated plan (SQL Server) / EXPLAIN (PostgreSQL)"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.2"/><path d="m10.2 10.2 3.3 3.3"/></svg><span>Explain</span></button>
+              <button class="history-btn" onclick="formatSql('pg')" title="Format SQL (Shift+Ctrl+F)"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-wand-sparkles"/></svg><span>Format</span></button>
+              <label class="history-btn" style="cursor:pointer" title="Open .sql file"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-folder-open"/></svg><span>Open</span><input type="file" accept=".sql,.txt" style="display:none" onchange="openSqlFile('pg',this)"></label>
+              <button class="history-btn" onclick="saveSqlFile('pg')" title="Download .sql"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-download"/></svg><span>Save .sql</span></button>
+              <button class="history-btn" onclick="explainSide('pg')" title="Query plan — estimated plan (SQL Server) / EXPLAIN (PostgreSQL)"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-list-tree"/></svg><span>Explain</span></button>
               <i class="tb-spacer" aria-hidden="true"></i>
               <span id="pgRunBadge" class="run-badge"></span>
-              <button class="btn btn-danger btn-sm btn-quiet" onclick="clearPg()" title="Clear the editor"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="m4.2 4.2 7.6 7.6M11.8 4.2l-7.6 7.6"/></svg><span>Clear</span></button>
-              <button class="history-btn editor-full-btn" id="pgEditorFullBtn" type="button" aria-label="Edit query full window" aria-pressed="false" title="Edit query full window" onclick="toggleEditorFullscreen('pg',this)"><svg class="ico fs-ico-expand" viewBox="0 0 16 16" aria-hidden="true"><path d="M6 2.8H3.6a.8.8 0 0 0-.8.8V6M10 2.8h2.4a.8.8 0 0 1 .8.8V6M6 13.2H3.6a.8.8 0 0 1-.8-.8V10M10 13.2h2.4a.8.8 0 0 0 .8-.8V10"/></svg><svg class="ico fs-ico-restore" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.8 6h2.4A.8.8 0 0 0 6 5.2V2.8M13.2 6h-2.4a.8.8 0 0 1-.8-.8V2.8M2.8 10h2.4a.8.8 0 0 1 .8.8v2.4M13.2 10h-2.4a.8.8 0 0 0-.8.8v2.4"/></svg></button>
+              <button class="btn btn-danger btn-sm btn-quiet" onclick="clearPg()" title="Clear the editor"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-eraser"/></svg><span>Clear</span></button>
+              <button class="history-btn editor-full-btn" id="pgEditorFullBtn" type="button" aria-label="Edit query full window" aria-pressed="false" title="Edit query full window" onclick="toggleEditorFullscreen('pg',this)"><svg class="ico fs-ico-expand" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-maximize"/></svg><svg class="ico fs-ico-restore" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-minimize"/></svg></button>
             </div>
           </div>
           <div class="cm-editor-wrap" id="pgSqlEditor"></div>
@@ -2686,16 +2744,16 @@ table.result-table th { position: sticky; top: 0; overflow: visible; }
               <div class="find-in-results">
                 <div class="find-wrap">
                   <input type="text" id="pgFindInput" placeholder="Find in results…" oninput="scheduleGlobalFilter('pg',this.value)" title="Search across all columns">
-                  <button class="find-clear" type="button" aria-label="Clear result filter" onclick="clearGlobalFilter('pg')" title="Clear">×</button>
+                  <button class="find-clear" type="button" aria-label="Clear result filter" onclick="clearGlobalFilter('pg')" title="Clear"><svg class="ico ico-xs" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-x"/></svg></button>
                 </div>
               </div>
               <span class="cell-preview" id="pgCellPreview" title="Click a cell to preview its value"></span>
-              <span class="export-group" role="group" aria-label="CSV"><span class="export-label">CSV</span><button class="export-btn" id="pgCopyBtn" onclick="copyCSV('pg')" title="Copy as CSV" aria-label="Copy as CSV"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><rect x="5.4" y="5.4" width="7.6" height="7.6" rx="1.6"/><path d="M10.6 5.4V4.2A1.6 1.6 0 0 0 9 2.6H4.2A1.6 1.6 0 0 0 2.6 4.2V9A1.6 1.6 0 0 0 4.2 10.6h1.2"/></svg></button><button class="export-btn" id="pgDownloadBtn" onclick="downloadCSV('pg')" title="Download CSV" aria-label="Download CSV"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.6v7.2M5.2 7.2 8 10l2.8-2.8M3 13h10"/></svg></button></span>
-              <span class="export-group" role="group" aria-label="JSON"><span class="export-label">JSON</span><button class="export-btn" id="pgCopyJsonBtn" onclick="copyJSON('pg')" title="Copy as JSON" aria-label="Copy as JSON"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><rect x="5.4" y="5.4" width="7.6" height="7.6" rx="1.6"/><path d="M10.6 5.4V4.2A1.6 1.6 0 0 0 9 2.6H4.2A1.6 1.6 0 0 0 2.6 4.2V9A1.6 1.6 0 0 0 4.2 10.6h1.2"/></svg></button><button class="export-btn" id="pgDownloadJsonBtn" onclick="downloadJSON('pg')" title="Download JSON" aria-label="Download JSON"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.6v7.2M5.2 7.2 8 10l2.8-2.8M3 13h10"/></svg></button></span>
-              <button class="export-btn export-chart" id="pgChartBtn" onclick="openChart('pg')" title="Chart these results"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 13V8.5M8 13V3.5M12.5 13V6.5"/></svg><span>Chart</span></button><button class="export-btn export-more" id="pgMoreBtn" type="button" aria-label="Result actions" title="More result actions" onclick="showResultActions(event,'pg')"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><circle cx="3.6" cy="8" r="1" fill="currentColor" stroke="none"/><circle cx="8" cy="8" r="1" fill="currentColor" stroke="none"/><circle cx="12.4" cy="8" r="1" fill="currentColor" stroke="none"/></svg></button><button class="export-btn export-full" id="pgFullBtn" type="button" aria-label="View results full window" title="View results full window" onclick="toggleResultsFullscreen('pg',this)"><svg class="ico fs-ico-expand" viewBox="0 0 16 16" aria-hidden="true"><path d="M6 2.8H3.6a.8.8 0 0 0-.8.8V6M10 2.8h2.4a.8.8 0 0 1 .8.8V6M6 13.2H3.6a.8.8 0 0 1-.8-.8V10M10 13.2h2.4a.8.8 0 0 0 .8-.8V10"/></svg><svg class="ico fs-ico-restore" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.8 6h2.4A.8.8 0 0 0 6 5.2V2.8M13.2 6h-2.4a.8.8 0 0 1-.8-.8V2.8M2.8 10h2.4a.8.8 0 0 1 .8.8v2.4M13.2 10h-2.4a.8.8 0 0 0-.8.8v2.4"/></svg></button><button class="export-btn results-fs-close" id="pgFullCloseBtn" type="button" aria-label="Close full window results" title="Close full window (Esc)" onclick="closeResultsFullscreen()"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="m4.2 4.2 7.6 7.6M11.8 4.2l-7.6 7.6"/></svg><span>Close</span></button>
+              <span class="export-group" role="group" aria-label="CSV"><span class="export-label">CSV</span><button class="export-btn" id="pgCopyBtn" onclick="copyCSV('pg')" title="Copy as CSV" aria-label="Copy as CSV"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-copy"/></svg></button><button class="export-btn" id="pgDownloadBtn" onclick="downloadCSV('pg')" title="Download CSV" aria-label="Download CSV"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-download"/></svg></button></span>
+              <span class="export-group" role="group" aria-label="JSON"><span class="export-label">JSON</span><button class="export-btn" id="pgCopyJsonBtn" onclick="copyJSON('pg')" title="Copy as JSON" aria-label="Copy as JSON"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-copy"/></svg></button><button class="export-btn" id="pgDownloadJsonBtn" onclick="downloadJSON('pg')" title="Download JSON" aria-label="Download JSON"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-download"/></svg></button></span>
+              <button class="export-btn export-chart" id="pgChartBtn" onclick="openChart('pg')" title="Chart these results"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-chart-column"/></svg><span>Chart</span></button><button class="export-btn export-more" id="pgMoreBtn" type="button" aria-label="Result actions" title="More result actions" onclick="showResultActions(event,'pg')"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-ellipsis"/></svg></button><button class="export-btn export-full" id="pgFullBtn" type="button" aria-label="View results full window" title="View results full window" onclick="toggleResultsFullscreen('pg',this)"><svg class="ico fs-ico-expand" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-maximize"/></svg><svg class="ico fs-ico-restore" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-minimize"/></svg></button><button class="export-btn results-fs-close" id="pgFullCloseBtn" type="button" aria-label="Close full window results" title="Close full window (Esc)" onclick="closeResultsFullscreen()"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-x"/></svg><span>Close</span></button>
             </div>
             <div class="results-scroll" id="pgResults" role="tabpanel">
-              <div class="empty-state"><svg class="empty-ico" viewBox="0 0 48 48" aria-hidden="true"><rect x="7" y="9" width="34" height="30" rx="4"/><path d="M7 17h34M17 17v22M7 25h34"/></svg><strong>No results yet</strong><span>Press <kbd>Ctrl</kbd> <kbd>Enter</kbd> to run the query above, or pick a table on the left to preview its rows.</span></div>
+              <div class="empty-state"><svg class="ico empty-ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-table"/></svg><strong>No results yet</strong><span>Press <kbd>Ctrl</kbd> <kbd>Enter</kbd> to run the query above, or pick a table on the left to preview its rows.</span></div>
             </div>
           </div>
         </div>
@@ -2705,16 +2763,16 @@ table.result-table th { position: sticky; top: 0; overflow: visible; }
 
   <section class="compare-panel" id="comparePanel" role="region" aria-labelledby="compareTitle">
     <div class="compare-header">
-      <h3 id="compareTitle">Compare results</h3>
+      <h3 id="compareTitle"><svg class="ico ico-lg" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-git-compare-arrows"/></svg>Compare results</h3>
       <div class="compare-config">
         <label>Source A <select id="srcASelect" onchange="onCompareSourceChange('A',this.value)"></select></label>
         <label>Source B <select id="srcBSelect" onchange="onCompareSourceChange('B',this.value)"></select></label>
         <label>A key <select id="aKeyCol" onchange="renderComparison()"></select></label>
         <label>B key <select id="bKeyCol" onchange="renderComparison()"></select></label>
         <label><input type="checkbox" id="diffOnly" onchange="renderComparison()"> Differences only</label>
-        <button class="btn btn-secondary btn-sm" type="button" onclick="addMapping()">Add mapping</button>
+        <button class="btn btn-secondary btn-sm" type="button" onclick="addMapping()"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-plus"/></svg>Add mapping</button>
       </div>
-      <button class="btn btn-secondary btn-sm" type="button" onclick="closeCompare()" aria-label="Close result comparison">✕</button>
+      <button class="btn btn-secondary btn-sm" type="button" onclick="closeCompare()" aria-label="Close result comparison"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-x"/></svg></button>
     </div>
     <div id="mappingRows" aria-label="Column mappings"></div>
     <div class="compare-stats" id="compareStats" aria-live="polite"></div>
@@ -2727,15 +2785,15 @@ table.result-table th { position: sticky; top: 0; overflow: visible; }
 <div id="connModal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="connModalTitle" tabindex="-1" style="display:none" onclick="if(event.target===this)closeConnModal()">
   <div class="modal">
     <div class="modal-header">
-      <h3 id="connModalTitle">Connection settings</h3>
-      <button class="btn btn-secondary btn-sm" aria-label="Close connection settings" onclick="closeConnModal()">✕</button>
+      <h3 id="connModalTitle"><svg class="ico ico-lg" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-settings"/></svg>Connection settings</h3>
+      <button class="btn btn-secondary btn-sm" aria-label="Close connection settings" onclick="closeConnModal()"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-x"/></svg></button>
     </div>
     <div id="connMsSect" class="modal-body" style="display:none">
       <div class="modal-field">
         <label>Connection string</label>
         <div style="display:flex;gap:6px">
           <input id="connMsStr" type="text" placeholder="Server=host;User Id=sa;Password=…  or  mssql://sa:pwd@host" autocomplete="off" style="flex:1" onkeydown="if(event.key==='Enter')parseConnStr('ms')">
-          <button class="btn btn-secondary btn-sm" onclick="parseConnStr('ms')" style="flex-shrink:0">Parse ↓</button>
+          <button class="btn btn-secondary btn-sm" onclick="parseConnStr('ms')" style="flex-shrink:0"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-arrow-down"/></svg>Parse</button>
         </div>
       </div>
       <div class="conn-divider"></div>
@@ -2759,7 +2817,7 @@ table.result-table th { position: sticky; top: 0; overflow: visible; }
         <label>Connection string</label>
         <div style="display:flex;gap:6px">
           <input id="connPgStr" type="text" placeholder="postgresql://user:pass@host:5432/db  or  host=… user=…" autocomplete="off" style="flex:1" onkeydown="if(event.key==='Enter')parseConnStr('pg')">
-          <button class="btn btn-secondary btn-sm" onclick="parseConnStr('pg')" style="flex-shrink:0">Parse ↓</button>
+          <button class="btn btn-secondary btn-sm" onclick="parseConnStr('pg')" style="flex-shrink:0"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-arrow-down"/></svg>Parse</button>
         </div>
       </div>
       <div class="conn-divider"></div>
@@ -2789,7 +2847,7 @@ table.result-table th { position: sticky; top: 0; overflow: visible; }
 
 <div id="visibleDestructiveReview" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="visibleDestructiveReviewTitle" tabindex="-1" style="display:none" onclick="if(event.target===this)cancelVisibleDestructiveReview()">
   <div class="modal" style="width:680px;max-height:80vh;display:flex;flex-direction:column">
-    <div class="modal-header"><h3 id="visibleDestructiveReviewTitle">Review visible queries</h3></div>
+    <div class="modal-header"><h3 id="visibleDestructiveReviewTitle"><svg class="ico ico-lg" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-triangle-alert"/></svg>Review visible queries</h3></div>
     <div class="modal-body" style="overflow:auto"><p style="font-size:12px;color:var(--text-muted)">Review every query that will run. Destructive queries are marked below.</p><div id="visibleDestructiveReviewTargets" role="list"></div></div>
     <div class="modal-footer"><button class="btn btn-secondary btn-sm" autofocus onclick="cancelVisibleDestructiveReview()">Cancel</button><button class="btn btn-danger btn-sm" onclick="runVisibleDestructiveReview()">Run all</button></div>
   </div>
@@ -2798,9 +2856,9 @@ table.result-table th { position: sticky; top: 0; overflow: visible; }
 <div id="inspectorModal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="inspectorModalTitle" tabindex="-1" style="display:none" onclick="if(event.target===this)closeInspector()">
   <div class="modal inspector">
     <div class="modal-header">
-      <h3 id="inspectorModalTitle">Cell Value</h3>
+      <h3 id="inspectorModalTitle"><svg class="ico ico-lg" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-eye"/></svg>Cell Value</h3>
       <span id="inspectorBadge" class="badge raw">raw</span>
-      <button class="btn btn-secondary btn-sm" aria-label="Close cell inspector" onclick="closeInspector()">✕</button>
+      <button class="btn btn-secondary btn-sm" aria-label="Close cell inspector" onclick="closeInspector()"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-x"/></svg></button>
     </div>
     <pre id="inspectorBody" class="inspector-body"></pre>
     <div class="inspector-footer">
@@ -2815,9 +2873,9 @@ table.result-table th { position: sticky; top: 0; overflow: visible; }
 <div id="decompressToolModal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="decompressToolModalTitle" tabindex="-1" style="display:none" onclick="if(event.target===this)closeDecompressTool()">
   <div class="modal inspector" style="width:90vw;max-width:1400px;height:80vh">
     <div class="modal-header">
-      <h3 id="decompressToolModalTitle">Decompress</h3>
+      <h3 id="decompressToolModalTitle"><svg class="ico ico-lg" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-package-open"/></svg>Decompress</h3>
       <span id="decompressToolBadge" class="badge raw" style="display:none"></span>
-      <button class="btn btn-secondary btn-sm" aria-label="Close decompress tool" onclick="closeDecompressTool()">✕</button>
+      <button class="btn btn-secondary btn-sm" aria-label="Close decompress tool" onclick="closeDecompressTool()"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-x"/></svg></button>
     </div>
     <div style="padding:8px 12px 0;font-size:12px;color:var(--text-muted)">
       Paste a base64-encoded gzip / deflate string (incl. SQLManagement length-prefixed gzip). Ctrl+Enter to decompress.
@@ -2845,9 +2903,9 @@ table.result-table th { position: sticky; top: 0; overflow: visible; }
 <div id="compareToolModal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="compareToolModalTitle" tabindex="-1" style="display:none" onclick="if(event.target===this)closeCompareTool()">
   <div class="modal inspector" style="width:95vw;max-width:1600px;height:90vh">
     <div class="modal-header">
-      <h3 id="compareToolModalTitle">Compare</h3>
+      <h3 id="compareToolModalTitle"><svg class="ico ico-lg" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-file-diff"/></svg>Compare</h3>
       <span id="compareToolBadge" class="badge raw" style="display:none"></span>
-      <button class="btn btn-secondary btn-sm" aria-label="Close text compare" onclick="closeCompareTool()">✕</button>
+      <button class="btn btn-secondary btn-sm" aria-label="Close text compare" onclick="closeCompareTool()"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-x"/></svg></button>
     </div>
     <div style="padding:6px 12px;font-size:12px;color:var(--text-muted);display:flex;align-items:center;gap:14px;flex-wrap:wrap">
       <span>Paste two texts. JSON is auto-pretty-printed before diffing.</span>
@@ -2870,7 +2928,7 @@ table.result-table th { position: sticky; top: 0; overflow: visible; }
     </div>
     <div style="display:flex;gap:8px;padding:8px 12px;border-top:1px solid var(--border);border-bottom:1px solid var(--border)">
       <button class="btn btn-primary btn-sm" onclick="runCompareTool()">Compare</button>
-      <button class="btn btn-secondary btn-sm" onclick="swapCompareTool()">⇄ Swap</button>
+      <button class="btn btn-secondary btn-sm" onclick="swapCompareTool()"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-arrow-left-right"/></svg>Swap</button>
       <button class="btn btn-secondary btn-sm" onclick="clearCompareTool()">Clear</button>
       <span class="spacer" style="flex:1"></span>
       <span id="compareToolStats" style="font-size:11px;color:var(--text-muted)"></span>
@@ -2887,12 +2945,13 @@ table.result-table th { position: sticky; top: 0; overflow: visible; }
 <script src="/vendor/codemirror/addon/comment/comment.min.js"></script>
 <script src="/vendor/sql-formatter/dist/sql-formatter.min.js"></script>
 <script src="/ux-helpers.js"></script>
+<script src="/sql-templates.js"></script>
 <script src="/pg-admin-ui.js"></script>
 <script src="/mssql-admin-ui.js"></script>
 <script src="/pg-tx-ui.js"></script>
 <script>
-const RUN_BTN_HTML = '<svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 3.2v9.6L12.6 8z" fill="currentColor" stroke="none"/></svg><span>Run</span><kbd>Ctrl&nbsp;&crarr;</kbd>';
-const EMPTY_RESULTS_HTML = '<div class="empty-state"><svg class="empty-ico" viewBox="0 0 48 48" aria-hidden="true"><rect x="7" y="9" width="34" height="30" rx="4"/><path d="M7 17h34M17 17v22M7 25h34"/></svg><strong>No results yet</strong><span>Press <kbd>Ctrl</kbd> <kbd>Enter</kbd> to run the query above, or pick a table on the left to preview its rows.</span></div>';
+const RUN_BTN_HTML = '<svg class="ico ico-fill" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-play"/></svg><span>Run</span><kbd>Ctrl&nbsp;&crarr;</kbd>';
+const EMPTY_RESULTS_HTML = '<div class="empty-state"><svg class="ico empty-ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-table"/></svg><strong>No results yet</strong><span>Press <kbd>Ctrl</kbd> <kbd>Enter</kbd> to run the query above, or pick a table on the left to preview its rows.</span></div>';
 // ── State ──────────────────────────────────────────────────────────────────────
 const state = {
   ms: { tables: [], result: null, db: '' },
@@ -2921,8 +2980,16 @@ const WORKSPACE_PANELS_KEY = 'sqlconnectWorkspacePanels:v1';
 let _restoringPanelLayout = false;
 let activePanelId = 'ms';
 
+// Cached columns and primary keys are keyed by pane, not by database or connection:
+// drop them whenever the pane changes database, profile or connection.
+function clearPaneSchemaCache(side) {
+  const prefix = side + ':';
+  Object.keys(colCache).forEach(key => { if (key.startsWith(prefix)) delete colCache[key]; });
+  [...pkCache.keys()].forEach(key => { if (key.startsWith(prefix)) pkCache.delete(key); });
+}
 function beginPaneLoad(side) {
   paneLoadGeneration[side] = (paneLoadGeneration[side] || 0) + 1;
+  clearPaneSchemaCache(side);
   return paneLoadGeneration[side];
 }
 function invalidatePaneLoads(side) { beginPaneLoad(side); }
@@ -3039,7 +3106,7 @@ function renderConnectionLedger(side) {
   const envEl = document.getElementById(side + 'LedgerEnv');
   const safetyEl = document.getElementById(side + 'LedgerSafety');
   const healthEl = document.getElementById(side + 'Health');
-  if (envEl) { envEl.textContent = environment === 'production' ? 'Production' : 'Standard'; envEl.classList.toggle('ledger-prod', environment === 'production'); }
+  if (envEl) { envEl.innerHTML = environment === 'production' ? `${Ico.svg('shield-alert', 'ico-xs')}Production` : 'Standard'; envEl.classList.toggle('ledger-prod', environment === 'production'); }
   const connectionEl = document.getElementById(side + 'LedgerConnection');
   const databaseEl = document.getElementById(side + 'LedgerDatabase');
   const ledgerHealthEl = document.getElementById(side + 'LedgerHealth');
@@ -3052,7 +3119,7 @@ function renderConnectionLedger(side) {
     } else connectionEl.textContent = connectionText;
   }
   if (databaseEl) databaseEl.textContent = state[side].db || 'No database';
-  if (safetyEl) { safetyEl.textContent = readOnlyState[side] ? 'Read-only' : 'Writable'; safetyEl.classList.toggle('ledger-safe', !!readOnlyState[side]); }
+  if (safetyEl) { safetyEl.innerHTML = readOnlyState[side] ? `${Ico.svg('lock', 'ico-xs')}Read-only` : 'Writable'; safetyEl.classList.toggle('ledger-safe', !!readOnlyState[side]); }
   if (ledgerHealthEl) {
     ledgerHealthEl.textContent = healthEl?.textContent?.trim() || 'Not checked';
     ledgerHealthEl.dataset.state = ['ok', 'slow', 'down', 'checking'].find((c) => healthEl?.classList.contains(c)) || '';
@@ -3218,7 +3285,7 @@ function listComparableResults() {
     });
   }
   // Captured snapshots (encoded as side 'snap', stmtIndex = snapshot id).
-  compareSnapshots.forEach(sn => out.push({ side: 'snap', stmtIndex: sn.id, engine: sn.engine || null, label: `📌 ${sn.label}` }));
+  compareSnapshots.forEach(sn => out.push({ side: 'snap', stmtIndex: sn.id, engine: sn.engine || null, label: `Snapshot · ${sn.label}` }));
   return out;
 }
 
@@ -3249,7 +3316,7 @@ function _cmpSideLabel(src) {
   if (!src) return '';
   if (src.side === 'snap') {
     const sn = compareSnapshots.find(x => x.id === src.stmtIndex);
-    return sn ? `📌 ${sn.label}` : 'snapshot';
+    return sn ? `Snapshot · ${sn.label}` : 'snapshot';
   }
   return `${comparePaneLabel(src.side)} · #${src.stmtIndex + 1}`;
 }
@@ -3547,6 +3614,13 @@ function scheduleAutoSave(side) {
 const _tabClickTimers = {};
 
 let activeAppDialog = null;
+// Dialog titles lead with an .ico-lg icon; retitling replaces only the text after it.
+function setDialogTitle(el, text) {
+  if (!el) return;
+  const icon = el.querySelector(':scope > .ico');
+  el.textContent = text;
+  if (icon) el.prepend(icon);
+}
 function openAppDialog(id, trigger = document.activeElement) {
   const dialog = document.getElementById(id); if (!dialog) return;
   if (activeAppDialog && activeAppDialog.id !== id) closeAppDialog(activeAppDialog.id);
@@ -3635,9 +3709,9 @@ function renderTabs(side) {
       PgTx.tabBadge(side, t.id) +
       statsBadge +
       (isDirty ? `<span class="tab-dirty" title="Unsaved changes"></span>` : '') +
-      (canClose ? `<span class="tab-close" onclick="event.stopPropagation();closeTab('${side}',${t.id})">×</span>` : '') +
+      (canClose ? `<span class="tab-close" title="Close tab" onclick="event.stopPropagation();closeTab('${side}',${t.id})">${Ico.svg('x', 'ico-xs')}</span>` : '') +
       `</div>`;
-  }).join('') + `<button class="tab-add" aria-label="New query tab" onclick="addTab('${side}')" title="New query tab">+</button>`;
+  }).join('') + `<button class="tab-add" aria-label="New query tab" onclick="addTab('${side}')" title="New query tab">${Ico.svg('plus', 'ico-sm')}</button>`;
   enhancePaneAccessibility(side);
   PgTx.renderBar(side);
 }
@@ -3821,18 +3895,19 @@ function showTabContextMenu(event, side, id) {
   const d = tabsState[side];
   const canClose = d.tabs.length > 1;
   const items = [
-    { label: '✏ Rename',      act: () => startTabRename(side, id) },
-    { label: '⧉ Duplicate',   act: () => duplicateTab(side, id) },
+    { label: 'Rename',       icon: 'pencil', act: () => startTabRename(side, id) },
+    { label: 'Duplicate',    icon: 'copy',   act: () => duplicateTab(side, id) },
     { sep: true },
     ...(canClose ? [
-      { label: '✕ Close',        cls: 'danger', act: () => closeTab(side, id) },
-      { label: '✕ Close Others', cls: 'danger', act: () => closeOtherTabs(side, id) },
+      { label: 'Close',        icon: 'x', cls: 'danger', act: () => closeTab(side, id) },
+      { label: 'Close Others', icon: 'x', cls: 'danger', act: () => closeOtherTabs(side, id) },
     ] : []),
   ];
   const menu = _ensureTabCtxMenu();
+  const slot = items.some(it => it.icon);
   menu.innerHTML = items.map((it, i) =>
     it.sep ? `<div class="tab-ctx-sep"></div>`
-           : `<div class="tab-ctx-item${it.cls ? ' ' + it.cls : ''}" data-i="${i}">${it.label}</div>`
+           : `<div class="tab-ctx-item${it.cls ? ' ' + it.cls : ''}" data-i="${i}">${menuIcon(it, slot)}${it.label}</div>`
   ).join('');
   menu.querySelectorAll('.tab-ctx-item').forEach(el => {
     el.onclick = () => { items[+el.dataset.i].act(); menu.classList.remove('open'); };
@@ -4332,6 +4407,7 @@ function checkStartupDependencies() {
   }
   if (typeof sqlFormatter === 'undefined') missing.push('sqlFormatter');
   if (typeof SQLConnectUX === 'undefined') missing.push('SQLConnectUX');
+  if (typeof Ico === 'undefined') missing.push('Ico (icons.js)');
 
   const banner = document.getElementById('startupError');
   const message = document.getElementById('startupErrorMessage');
@@ -4602,7 +4678,7 @@ function toggleClientsExpand() {
   const expanding = !panel.classList.contains('expanded');
   panel.classList.toggle('expanded', expanding);
   overlay.classList.toggle('visible', expanding);
-  btn.textContent = expanding ? '⤡' : '⤢';
+  Ico.set(btn, expanding ? 'minimize' : 'maximize');
   btn.title = expanding ? 'Collapse' : 'Expand';
 }
 
@@ -4689,7 +4765,7 @@ function renderAllClients(rows) {
       ${td(`<span title="${esc(r.host || (r.addr ? 'No PTR record' : ''))}">${esc(r.addr || 'local')}</span>`, 'color:var(--text-muted);font-family:monospace')}
       ${td(`<span title="${esc(r.query || '')}" style="display:inline-block;max-width:200px;overflow:hidden;text-overflow:ellipsis;color:var(--text-muted);font-family:monospace;font-size:10px;vertical-align:middle">${esc(r.query || '')}</span>`, '')}
       ${td(fmtAge(r.duration), 'color:var(--text-muted);font-family:monospace')}
-${td(isWorker ? '' : `<button class="client-kill-btn" aria-label="Terminate PID ${r.pid}" title="Terminate PID ${r.pid}" onclick="killPg([${r.pid}], 'PID ${r.pid}')">✕</button>`, 'text-align:center')}
+${td(isWorker ? '' : `<button class="client-kill-btn" aria-label="Terminate PID ${r.pid}" title="Terminate PID ${r.pid}" onclick="killPg([${r.pid}], 'PID ${r.pid}')">${Ico.svg('x', 'ico-xs')}</button>`, 'text-align:center')}
     </tr>`;
   }).join('');
   return `<table style="width:100%;border-collapse:collapse;font-size:11px">
@@ -4832,7 +4908,7 @@ function toggleSyncScroll() {
   syncScrollEnabled = !syncScrollEnabled;
   const btn = document.getElementById('syncScrollBtn');
   if (!btn) return;   // control was removed with the multi-pane view
-  btn.textContent = `⇔ Sync Scroll: ${syncScrollEnabled ? 'ON' : 'OFF'}`;
+  btn.innerHTML = `${Ico.svg('link-2')}Sync Scroll: ${syncScrollEnabled ? 'ON' : 'OFF'}`;
   btn.style.borderColor = syncScrollEnabled ? 'var(--green)' : '';
   btn.style.color = syncScrollEnabled ? 'var(--green)' : '';
 }
@@ -4858,7 +4934,7 @@ async function loadMsDatabases(attempt = 0) {
     const sel = document.getElementById('msDbSelect');
     sel.onmousedown = null;
     sel.innerHTML = '<option value="">Select database…</option>' +
-      dbs.map(d => `<option value="${d}">${d}</option>`).join('');
+      dbs.map(d => `<option value="${escAttr(d)}">${esc(d)}</option>`).join('');
     ensureTabsLoaded('ms');
     const activeDb = (getActiveTab('ms')?.db || '').toLowerCase();
     const last = (getLastDb('ms') || '').toLowerCase();
@@ -4876,8 +4952,21 @@ async function loadMsDatabases(attempt = 0) {
     const sel = document.getElementById('msDbSelect');
     sel.innerHTML = '<option value="">Error loading DBs — click to retry</option>';
     sel.onmousedown = (ev) => { ev.preventDefault(); sel.onmousedown = null; loadMsDatabases(); };
-    document.getElementById('msTableList').innerHTML = `<div class="error-box">${e.message}</div>`;
+    document.getElementById('msTableList').innerHTML = `<div class="error-box">${esc(e.message)}</div>`;
   }
+}
+
+// The sidebar's three object lists for one database, for a database switch and the
+// refresh button alike. Tables must load; views and functions/procedures fall back to
+// empty, because a login that may list tables can lack the rights to list those.
+async function loadObjectLists(side, db) {
+  const q = `?db=${encodeURIComponent(db)}`;
+  const [tables, views, procedures] = await Promise.all([
+    api(`${srvApi(side)}/tables${q}`),
+    api(`${srvApi(side)}/views${q}`).catch(() => []),
+    api(`${srvApi(side)}/procedures${q}`).catch(() => []),
+  ]);
+  return { tables, views, procedures };
 }
 
 async function onDbChange(side, db, opts = {}) {
@@ -4903,15 +4992,14 @@ async function onDbChange(side, db, opts = {}) {
   if (!db) return;
   document.getElementById(side + 'TableList').innerHTML = '<div class="loading-text">Loading…</div>';
   try {
-    const [tables, views, procedures] = await Promise.all([
-      api(`${srvApi(side)}/tables?db=${encodeURIComponent(db)}`),
-      api(`${srvApi(side)}/views?db=${encodeURIComponent(db)}`).catch(() => []),
-      api(`${srvApi(side)}/procedures?db=${encodeURIComponent(db)}`).catch(() => []),
-    ]);
+    const { tables, views, procedures } = await loadObjectLists(side, db);
     if (!isPaneLoadCurrent(side, generation)) return;
     state[side].tables = tables;
     state[side].views = views;
     state[side].procedures = procedures;
+    const tableKeys = new Set(tables.map(t => `${t.schema}.${t.name}`));
+    expandedTables[side].forEach(key => { if (!tableKeys.has(key)) expandedTables[side].delete(key); });
+    const reopen = tables.filter(t => expandedTables[side].has(`${t.schema}.${t.name}`));
     const lastTbl = getLastTbl(side, db);
     if (lastTbl) {
       const [s, t] = lastTbl.split('.');
@@ -4921,6 +5009,10 @@ async function onDbChange(side, db, opts = {}) {
       }
     }
     renderTableList(side, tables);
+    if (reopen.length) {
+      await Promise.all(reopen.map(t => fetchTableCols(side, db, t.schema, t.name)));
+      if (isPaneLoadCurrent(side, generation)) renderTableList(side, getFilteredTables(side));
+    }
   } catch (e) {
     if (!isPaneLoadCurrent(side, generation)) return;
     document.getElementById(side + 'TableList').innerHTML = `<div class="error-box">${esc(e.message)}</div>`;
@@ -4986,7 +5078,7 @@ This query contains: ${danger}
 This can permanently modify or destroy data. Run anyway?`)) return { side, ok: false, skipped: true, reason: 'cancelled' };
   const btn = document.getElementById(side + 'ExecBtn');
   btn.style.display = 'none';
-  document.getElementById(side + 'CancelBtn').style.display = 'inline-block';
+  document.getElementById(side + 'CancelBtn').style.display = '';
   btn.disabled = true;
   btn.innerHTML = '<span class="spinner"></span>';
   setProgress(side, true);
@@ -5131,7 +5223,7 @@ async function loadPgDatabases(attempt = 0) {
     const sel = document.getElementById('pgDbSelect');
     sel.onmousedown = null;
     sel.innerHTML = '<option value="">Select database…</option>' +
-      dbs.map(d => `<option value="${d}">${d}</option>`).join('');
+      dbs.map(d => `<option value="${escAttr(d)}">${esc(d)}</option>`).join('');
     ensureTabsLoaded('pg');
     const activeDb = (getActiveTab('pg')?.db || '').toLowerCase();
     const last = (getLastDb('pg') || '').toLowerCase();
@@ -5280,8 +5372,7 @@ function renderTableList(side, tables) {
 
 function renderObjectGroup(side, group, label, items, itemRenderer) {
   const collapsed = collapsedGroups[side].has(group);
-  const chev = collapsed ? '▸' : '▾';
-      const header = `<div class="schema-group object-group" role="treeitem" tabindex="0" aria-expanded="${!collapsed}" data-action="toggle-object" data-side="${escAttr(side)}" data-group="${escAttr(group)}" onclick="browserActionFromElement(this)" onkeydown="safeBrowserKeydown(event,this)" title="Click to ${collapsed ? 'expand' : 'collapse'}"><span class="schema-chev">${chev}</span>${label}<span class="schema-tcount">${items.length}</span></div>`;
+      const header = `<div class="schema-group object-group" role="treeitem" tabindex="0" aria-expanded="${!collapsed}" data-action="toggle-object" data-side="${escAttr(side)}" data-group="${escAttr(group)}" onclick="browserActionFromElement(this)" onkeydown="safeBrowserKeydown(event,this)" title="Click to ${collapsed ? 'expand' : 'collapse'}"><span class="schema-chev${collapsed ? '' : ' open'}">${Ico.svg('chevron-right', 'ico-sm chev-rot')}</span>${label}<span class="schema-tcount">${items.length}</span></div>`;
   if (collapsed || !items.length) return header;
   return header + itemRenderer(side, items);
 }
@@ -5308,8 +5399,7 @@ function renderTableItems(side, tables) {
   tables.forEach(t => { (grouped[t.schema] ||= []).push(t.name); });
   return Object.entries(grouped).map(([schema, names]) => {
     const isCollapsed = collapsedSchemas[side].has(schema);
-    const chev = isCollapsed ? '▸' : '▾';
-    const header = `<div class="schema-group sub" role="treeitem" tabindex="0" aria-expanded="${!isCollapsed}" data-action="toggle-schema" data-side="${escAttr(side)}" data-schema="${escAttr(schema)}" onclick="browserActionFromElement(this)" onkeydown="safeBrowserKeydown(event,this)" title="Click to ${isCollapsed ? 'expand' : 'collapse'} ${escAttr(schema)}"><span class="schema-chev">${chev}</span>${esc(schema)}<span class="schema-tcount">${names.length}</span></div>`;
+    const header = `<div class="schema-group sub" role="treeitem" tabindex="0" aria-expanded="${!isCollapsed}" data-action="toggle-schema" data-side="${escAttr(side)}" data-schema="${escAttr(schema)}" onclick="browserActionFromElement(this)" onkeydown="safeBrowserKeydown(event,this)" title="Click to ${isCollapsed ? 'expand' : 'collapse'} ${escAttr(schema)}"><span class="schema-chev${isCollapsed ? '' : ' open'}">${Ico.svg('chevron-right', 'ico-sm chev-rot')}</span>${esc(schema)}<span class="schema-tcount">${names.length}</span></div>`;
     if (isCollapsed) return header;
     return header + names.map(n => {
       const key = `${schema}.${n}`;
@@ -5324,21 +5414,21 @@ function renderTableItems(side, tables) {
         if (cols && cols.length) colBadge = `<span class="table-col-count" title="${cols.length} columns">${cols.length} cols</span>`;
       }
       const meta = (countBadge || colBadge) ? `<span class="ti-meta">${countBadge}${colBadge}</span>` : '';
-      const chevron = isExpanded ? '▾' : '▸';
+      const chevron = Ico.svg('chevron-right', 'ico-sm chev-rot');
       const colsHtml = isExpanded ? renderColumnList(side, schema, n) : '';
       return `<div class="table-row">` +
         `<span class="schema-toggle${isExpanded ? ' open' : ''}" data-action="toggle-table" data-side="${escAttr(side)}" data-schema="${escAttr(schema)}" data-name="${escAttr(n)}" onclick="event.stopPropagation();browserActionFromElement(this)" title="Show columns">${chevron}</span>` +
-        `<div class="table-item ${cls}" role="treeitem" tabindex="0" style="flex:1" data-action="open-table" data-side="${escAttr(side)}" data-schema="${escAttr(schema)}" data-name="${escAttr(n)}" onclick="browserActionFromElement(this)" onkeydown="safeBrowserKeydown(event,this)" ondblclick="browserActionFromElement(this,'dbl')" title="${escAttr(schema)}.${escAttr(n)} — double-click to insert SELECT">${TREE_ICO.table}${esc(n)}${meta}</div><button type="button" class="table-actions" aria-label="Table actions" data-side="${escAttr(side)}" data-schema="${escAttr(schema)}" data-name="${escAttr(n)}" data-kind="table" onclick="showTableActions(event,this)">⋯</button>` +
+        `<div class="table-item ${cls}" role="treeitem" tabindex="0" style="flex:1" data-action="open-table" data-side="${escAttr(side)}" data-schema="${escAttr(schema)}" data-name="${escAttr(n)}" onclick="browserActionFromElement(this)" onkeydown="safeBrowserKeydown(event,this)" ondblclick="browserActionFromElement(this,'dbl')" title="${escAttr(schema)}.${escAttr(n)} — double-click to insert SELECT">${TREE_ICO.table}${esc(n)}${meta}</div><button type="button" class="table-actions" aria-label="Table actions" data-side="${escAttr(side)}" data-schema="${escAttr(schema)}" data-name="${escAttr(n)}" data-kind="table" onclick="showTableActions(event,this)">${Ico.svg('ellipsis', 'ico-sm')}</button>` +
         `</div>` + colsHtml;
     }).join('');
   }).join('');
 }
 
 const TREE_ICO = {
-  table: '<svg class="ico ti-ico" viewBox="0 0 16 16" aria-hidden="true"><rect x="2.4" y="2.8" width="11.2" height="10.4" rx="1.4"/><path d="M2.4 6.2h11.2M2.4 9.6h11.2M6.6 6.2v7"/></svg>',
-  view: '<svg class="ico ti-ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M1.8 8s2.3-4.2 6.2-4.2S14.2 8 14.2 8s-2.3 4.2-6.2 4.2S1.8 8 1.8 8z"/><circle cx="8" cy="8" r="1.8"/></svg>',
-  fn: '<svg class="ico ti-ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M10.8 2.8h-1c-1.2 0-1.9.7-2.1 1.9L6.3 11.3c-.2 1.2-.9 1.9-2.1 1.9h-1M4.8 6.4h5.6"/></svg>',
-  proc: '<svg class="ico ti-ico" viewBox="0 0 16 16" aria-hidden="true"><rect x="2.4" y="3" width="11.2" height="10" rx="1.6"/><path d="M5 6.4 6.8 8 5 9.6M8.4 10h2.6"/></svg>',
+  table: '<svg class="ico ico-sm ti-ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-table"/></svg>',
+  view: '<svg class="ico ico-sm ti-ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-eye"/></svg>',
+  fn: '<svg class="ico ico-sm ti-ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-square-function"/></svg>',
+  proc: '<svg class="ico ico-sm ti-ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-square-terminal"/></svg>',
 };
 function renderViewItems(side, views) {
   const grouped = {};
@@ -5348,7 +5438,7 @@ function renderViewItems(side, views) {
       const storeKey = `view:${schema}.${n}`;
       const isActive = activeTableKey[side] === storeKey;
       const cls = isActive ? 'active' : '';
-      return `<div class="table-row"><div class="table-item ${cls}" role="treeitem" tabindex="0" style="flex:1;padding-left:1.5em" data-action="open-view" data-side="${escAttr(side)}" data-schema="${escAttr(schema)}" data-name="${escAttr(n)}" onclick="browserActionFromElement(this)" onkeydown="safeBrowserKeydown(event,this)" ondblclick="browserActionFromElement(this,'dbl')" title="${escAttr(schema)}.${escAttr(n)} — double-click to insert SELECT">${TREE_ICO.view}${esc(schema)}.${esc(n)}</div><button type="button" class="table-actions" aria-label="Table actions" data-side="${escAttr(side)}" data-schema="${escAttr(schema)}" data-name="${escAttr(n)}" data-kind="view" onclick="showTableActions(event,this)">⋯</button></div>`;
+      return `<div class="table-row"><div class="table-item ${cls}" role="treeitem" tabindex="0" style="flex:1;padding-left:1.5em" data-action="open-view" data-side="${escAttr(side)}" data-schema="${escAttr(schema)}" data-name="${escAttr(n)}" onclick="browserActionFromElement(this)" onkeydown="safeBrowserKeydown(event,this)" ondblclick="browserActionFromElement(this,'dbl')" title="${escAttr(schema)}.${escAttr(n)} — double-click to insert SELECT">${TREE_ICO.view}${esc(schema)}.${esc(n)}</div><button type="button" class="table-actions" aria-label="Table actions" data-side="${escAttr(side)}" data-schema="${escAttr(schema)}" data-name="${escAttr(n)}" data-kind="view" onclick="showTableActions(event,this)">${Ico.svg('ellipsis', 'ico-sm')}</button></div>`;
     }).join('');
   }).join('');
 }
@@ -5361,7 +5451,7 @@ function renderProcItems(side, procs) {
     const paramsJson = escAttr(JSON.stringify(p.params || []));
     const kind = p.kind || 'PROCEDURE';
     const glyph = kind === 'FUNCTION' ? TREE_ICO.fn : TREE_ICO.proc;
-    return `<div class="table-row"><div class="table-item ${cls}" role="treeitem" tabindex="0" style="flex:1;padding-left:1.5em" data-action="open-proc" data-side="${escAttr(side)}" data-schema="${escAttr(p.schema)}" data-name="${escAttr(p.name)}" data-kind="${escAttr(kind)}" data-params="${paramsJson}" onclick="browserActionFromElement(this)" onkeydown="safeBrowserKeydown(event,this)" title="${escAttr(kind)}: ${escAttr(p.schema)}.${escAttr(p.name)}">${glyph}${esc(p.schema)}.${esc(p.name)}</div><button type="button" class="table-actions" aria-label="Table actions" data-side="${escAttr(side)}" data-schema="${escAttr(p.schema)}" data-name="${escAttr(p.name)}" data-kind="${escAttr(kind)}" data-params="${paramsJson}" onclick="showTableActions(event,this)">⋯</button></div>`;
+    return `<div class="table-row"><div class="table-item ${cls}" role="treeitem" tabindex="0" style="flex:1;padding-left:1.5em" data-action="open-proc" data-side="${escAttr(side)}" data-schema="${escAttr(p.schema)}" data-name="${escAttr(p.name)}" data-kind="${escAttr(kind)}" data-params="${paramsJson}" onclick="browserActionFromElement(this)" onkeydown="safeBrowserKeydown(event,this)" title="${escAttr(kind)}: ${escAttr(p.schema)}.${escAttr(p.name)}">${glyph}${esc(p.schema)}.${esc(p.name)}</div><button type="button" class="table-actions" aria-label="Table actions" data-side="${escAttr(side)}" data-schema="${escAttr(p.schema)}" data-name="${escAttr(p.name)}" data-kind="${escAttr(kind)}" data-params="${paramsJson}" onclick="showTableActions(event,this)">${Ico.svg('ellipsis', 'ico-sm')}</button></div>`;
   }).join('');
 }
 
@@ -5372,7 +5462,7 @@ function renderColumnList(side, schema, table) {
   if (!cols.length) return `<div class="column-list"><div class="column-loading">No columns</div></div>`;
   return `<div class="column-list">` + cols.map(c =>
     `<div class="column-item" role="treeitem" tabindex="0" data-action="insert-column" data-side="${escAttr(side)}" data-name="${escAttr(c.name)}" onclick="browserActionFromElement(this)" onkeydown="safeBrowserKeydown(event,this)" title="Click to insert: ${escAttr(c.name)}">` +
-    `<span class="column-name">${esc(c.name)}</span>` + (c.fk ? `<span class="col-fk" title="FK → ${escAttr(c.fk.refSchema)}.${escAttr(c.fk.refTable)}.${escAttr(c.fk.refColumn)}">🔗</span>` : '') + `<span class="column-type">${esc(c.type || '')}</span>` +
+    `<span class="column-name">${esc(c.name)}</span>` + (c.fk ? `<span class="col-fk" title="FK → ${escAttr(c.fk.refSchema)}.${escAttr(c.fk.refTable)}.${escAttr(c.fk.refColumn)}">${Ico.svg('link-2', 'ico-sm')}</span>` : '') + `<span class="column-type">${esc(c.type || '')}</span>` +
     `</div>`
   ).join('') + `</div>`;
 }
@@ -5642,7 +5732,7 @@ function renderMultiResults(side, containerId, data, typeMap) {
       const snapshotButton = document.createElement('button');
       snapshotButton.type = 'button';
       snapshotButton.className = 'btn btn-secondary btn-sm';
-      snapshotButton.innerHTML = '<svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M9.6 2.4 13.6 6.4 11.8 8.2 10.8 11.2 4.8 5.2 7.8 4.2z"/><path d="M6.6 9.4 2.6 13.4"/></svg><span>Snapshot</span>';
+      snapshotButton.innerHTML = Ico.svg('pin') + '<span>Snapshot</span>';
       snapshotButton.title = 'Keep this result set available for comparison';
       snapshotButton.addEventListener('click', () => captureResultSnapshot(side, idx));
       header.appendChild(snapshotButton);
@@ -5807,13 +5897,13 @@ function renderResults(containerId, columns, rows, typeMap = {}) {
   const th = `<th class="row-num-col">#</th>` + columns.map((c, ci) => {
     const t = typeMap[c];
     const isSorted = vs.sortCol === c;
-    const arrow = isSorted ? (vs.sortDir > 0 ? ' ▲' : ' ▼') : '';
+    const arrow = isSorted ? Ico.svg(vs.sortDir > 0 ? 'arrow-up' : 'arrow-down', 'ico-sm') : '';
     const filterVal = vs.filters[c] || '';
     const w = storedWidths[c];
     const wStyle = w ? ` style="min-width:${w}px;max-width:${w}px;width:${w}px"` : '';
-    return `<th data-col="${esc(c)}"${numAttr[ci]}${wStyle}>
-      <div class="th-label" data-act="sort">${esc(c)}${t ? `<span class="col-type">${esc(t)}</span>` : ''}<span class="sort-ind">${arrow}</span><span class="th-stats-icon" data-act="stats" title="Column statistics">σ</span></div>
-      <input class="th-filter" data-act="filter" placeholder="Filter" value="${esc(filterVal)}">
+    return `<th data-col="${esc(c)}"${isSorted ? ` aria-sort="${vs.sortDir > 0 ? 'ascending' : 'descending'}"` : ''}${numAttr[ci]}${wStyle}>
+      <div class="th-label" data-act="sort">${esc(c)}${t ? `<span class="col-type">${esc(t)}</span>` : ''}<span class="sort-ind">${arrow}</span><span class="th-stats-icon" data-act="stats" title="Column statistics">${Ico.svg('sigma', 'ico-sm')}</span></div>
+      <span class="th-filter-wrap">${Ico.svg('filter', 'ico-xs th-filter-ico')}<input class="th-filter" data-act="filter" placeholder="Filter" value="${esc(filterVal)}"></span>
       <span class="col-resize-handle" data-act="resize"></span>
     </th>`;
   }).join('');
@@ -6028,23 +6118,30 @@ function placeContextMenu(menu, x, y, anchor) {
   if (top + h > vh - M) top = vh - M - h;
   menu.style.left = `${Math.max(M, left)}px`; menu.style.top = `${Math.max(M, top)}px`;
 }
+// Leading icon for a context-menu item (`icon: '<lucide name>'`). When any item in the menu
+// has one, iconless items get an empty slot of the same width so every label lines up.
+function menuIcon(item, slot) {
+  return item.icon ? Ico.svg(item.icon, 'ico-sm') : slot ? '<span class="ico ico-sm" aria-hidden="true"></span>' : '';
+}
 function openContextMenu(menu, event, items) {
-  menu.setAttribute('role', 'menu'); menu.innerHTML = items.map((item, i) => item.heading ? `<div class="cell-ctx-head" role="presentation">${item.heading}</div>` : item.sep ? '<div class="cell-ctx-sep" role="separator"></div>' : `<button type="button" role="menuitem" data-i="${i}"${item.danger ? ' class="danger"' : ''}>${item.label}</button>`).join('');
+  const slot = items.some(item => item.icon);
+  menu.setAttribute('role', 'menu'); menu.innerHTML = items.map((item, i) => item.heading ? `<div class="cell-ctx-head" role="presentation">${item.heading}</div>` : item.sep ? '<div class="cell-ctx-sep" role="separator"></div>' : `<button type="button" role="menuitem" data-i="${i}"${item.danger ? ' class="danger"' : ''}>${menuIcon(item, slot)}${item.label}</button>`).join('');
   menu.querySelectorAll('[role="menuitem"]').forEach(item => item.onclick = () => { items[Number(item.dataset.i)].act(); closeContextMenu(); });
   const rect = event.currentTarget.getBoundingClientRect(); menu.classList.add('open'); placeContextMenu(menu, rect.left, rect.bottom + 4, rect); menu.querySelector('[role="menuitem"]')?.focus({ preventScroll: true });
 }
 function showResultActions(event, side) {
   const menu = _ensureCellMenu(); _contextInvoker = event.currentTarget;
   const results = state[side]?.result?.results || []; const lastIndex = results.findLastIndex(result => Array.isArray(result.columns) && result.columns.length);
-  const items = [{ label: 'Copy CSV', act: () => copyCSV(side) }, { label: 'Download CSV', act: () => downloadCSV(side) }, { label: 'Copy JSON', act: () => copyJSON(side) }, { label: 'Download JSON', act: () => downloadJSON(side) }, { label: 'Snapshot result', act: () => captureResultSnapshot(side, lastIndex) }];
+  const items = [{ label: 'Copy CSV', icon: 'copy', act: () => copyCSV(side) }, { label: 'Download CSV', icon: 'download', act: () => downloadCSV(side) }, { label: 'Copy JSON', icon: 'copy', act: () => copyJSON(side) }, { label: 'Download JSON', icon: 'download', act: () => downloadJSON(side) }, { label: 'Snapshot result', icon: 'pin', act: () => captureResultSnapshot(side, lastIndex) }];
   openContextMenu(menu, event, items);
 }
 function showTableActions(event, trigger) {
   event.preventDefault(); event.stopPropagation(); const menu = _ensureCellMenu(); _contextInvoker = event.currentTarget;
   const { side, schema, name, kind } = trigger.dataset; let params = []; try { params = JSON.parse(trigger.dataset.params || '[]'); } catch {}
   const insert = kind === 'view' ? () => insertViewQuery(side, schema, name) : kind === 'table' ? () => insertTableQuery(side, schema, name) : () => insertProcQuery(side, schema, name, params, kind);
-  const items = [{ label: 'Open query', act: insert }, { label: 'Copy qualified name', act: () => _copy(`${schema}.${name}`) }];
   const isRelation = kind === 'table' || kind === 'view';
+  // Templates… sits beside Open query: both put SQL in the editor for this table or view.
+  const items = [{ label: 'Open query', icon: 'play', act: insert }, ...(isRelation ? [{ label: 'Templates…', icon: 'file-code', act: () => openTemplates(side, schema, name) }] : []), { label: 'Copy qualified name', icon: 'copy', act: () => _copy(`${schema}.${name}`) }];
   if (isRelation) items.push(...relationMenuItems(side, kind, schema, name));
   if (window.PgAdmin) items.push(...PgAdmin.objectMenuItems(side, kind, schema, name, params));
   if (window.MsAdmin) items.push(...MsAdmin.objectMenuItems(side, kind, schema, name));
@@ -6084,17 +6181,17 @@ function scriptColumnsSql(side, schema, name) {
 function relationMenuItems(side, kind, schema, name) {
   const target = _qualifiedIdent(side, schema, name);
   return [
-    { label: `Copy ${kind} name`, act: () => _copy(name) },
-    { label: 'Count rows', act: () => openScriptTab(side, `SELECT COUNT(*) AS row_count\nFROM ${target};\n`, `Count ${name}`) },
-    { label: 'Script columns', act: () => openScriptTab(side, scriptColumnsSql(side, schema, name), `Columns ${name}`) },
+    { label: `Copy ${kind} name`, icon: 'copy', act: () => _copy(name) },
+    { label: 'Count rows', icon: 'hash', act: () => openScriptTab(side, `SELECT COUNT(*) AS row_count\nFROM ${target};\n`, `Count ${name}`) },
+    { label: 'Script columns', icon: 'file-code', act: () => openScriptTab(side, scriptColumnsSql(side, schema, name), `Columns ${name}`) },
   ];
 }
 // SQL Server counterpart of the PostgreSQL Script DROP/TRUNCATE entries (PgAdmin is PG-only).
 function msTableDangerItems(side, schema, name) {
   const target = _qualifiedIdent(side, schema, name);
   return [
-    { label: 'Script DROP TABLE', danger: true, act: () => openScriptTab(side, `-- review before running\nDROP TABLE ${target};\n`, `DROP ${name}`) },
-    { label: 'Script TRUNCATE TABLE', danger: true, act: () => openScriptTab(side, `-- review before running\nTRUNCATE TABLE ${target};\n`, `TRUNCATE ${name}`) },
+    { label: 'Script DROP TABLE', danger: true, icon: 'trash-2', act: () => openScriptTab(side, `-- review before running\nDROP TABLE ${target};\n`, `DROP ${name}`) },
+    { label: 'Script TRUNCATE TABLE', danger: true, icon: 'trash-2', act: () => openScriptTab(side, `-- review before running\nTRUNCATE TABLE ${target};\n`, `TRUNCATE ${name}`) },
   ];
 }
 
@@ -6112,9 +6209,9 @@ function showDatabaseActions(event, side) {
   event.preventDefault(); event.stopPropagation(); const menu = _ensureCellMenu(); _contextInvoker = event.currentTarget;
   const db = state[side]?.db || document.getElementById(side + 'DbSelect')?.value || '';
   const items = [
-    { label: 'Copy database name', act: () => db ? _copy(db) : showToast('Pick a database first.', 'info') },
-    { label: 'Refresh databases', act: () => refreshDatabases(side) },
-    { label: 'List tables', act: () => db ? openScriptTab(side, listTablesSql(side), 'Tables') : showToast('Pick a database first.', 'info') },
+    { label: 'Copy database name', icon: 'copy', act: () => db ? _copy(db) : showToast('Pick a database first.', 'info') },
+    { label: 'Refresh databases', icon: 'refresh-cw', act: () => refreshDatabases(side) },
+    { label: 'List tables', icon: 'table', act: () => db ? openScriptTab(side, listTablesSql(side), 'Tables') : showToast('Pick a database first.', 'info') },
   ];
   openContextMenu(menu, event, items);
 }
@@ -6185,18 +6282,18 @@ function showCellContextMenu(e, outerId) {
   }
 
   const items = [
-    { label: 'Copy value', act: () => _copy(display) },
-    { label: 'Copy column name', act: () => _copy(col) },
-    { label: 'Copy as WHERE …', act: () => _copy(wherePred) },
-    { label: 'Copy row as JSON', act: () => _copy(JSON.stringify(row, null, 2)) },
-    { label: 'Copy row as INSERT', act: () => _copy(_buildInsertFromRow(side, vs, row)) },
+    { label: 'Copy value', icon: 'copy', act: () => _copy(display) },
+    { label: 'Copy column name', icon: 'type', act: () => _copy(col) },
+    { label: 'Copy as WHERE …', icon: 'code', act: () => _copy(wherePred) },
+    { label: 'Copy row as JSON', icon: 'braces', act: () => _copy(JSON.stringify(row, null, 2)) },
+    { label: 'Copy row as INSERT', icon: 'file-code', act: () => _copy(_buildInsertFromRow(side, vs, row)) },
     { sep: true },
-    { label: 'Filter to this value', act: () => {
+    { label: 'Filter to this value', icon: 'filter', act: () => {
         vs.filters[col] = isNull ? '' : display;
         rerenderResults(containerId);
         showToast(`Filtered ${col}`, 'info');
     }},
-    { label: 'Clear all filters', act: () => clearFilters(containerId) },
+    { label: 'Clear all filters', icon: 'eraser', act: () => clearFilters(containerId) },
     { sep: true },
     { label: 'Insert value into editor', act: () => {
         editor.replaceSelection(_quoteSqlValue(value));
@@ -6210,7 +6307,7 @@ function showCellContextMenu(e, outerId) {
 
   if (inRange && rangeSize > 1) {
     items.unshift(
-      { label: `Copy selection (${rangeSize} cells, TSV)`, act: () => copyCellRangeTSV(containerId) },
+      { label: `Copy selection (${rangeSize} cells, TSV)`, icon: 'copy', act: () => copyCellRangeTSV(containerId) },
       { sep: true },
     );
   }
@@ -6218,15 +6315,15 @@ function showCellContextMenu(e, outerId) {
   const editTKey = _editTargetTable(side, vs);
   if (!readOnlyState[side] && editTKey) {
     items.unshift(
-      { label: `Edit row → UPDATE ${editTKey}`, act: () => beginRowEdit(containerId, td.closest('tr[data-r]')) },
-      { label: `Edit cell → UPDATE ${editTKey}`, act: () => beginCellEdit(containerId, td) },
-      { label: `Delete row → DELETE ${editTKey}`, act: () => generateDeleteForRow(containerId, td.closest('tr[data-r]')) },
+      { label: `Edit row → UPDATE ${editTKey}`, icon: 'pencil', act: () => beginRowEdit(containerId, td.closest('tr[data-r]')) },
+      { label: `Edit cell → UPDATE ${editTKey}`, icon: 'pencil', act: () => beginCellEdit(containerId, td) },
+      { label: `Delete row → DELETE ${editTKey}`, icon: 'trash-2', act: () => generateDeleteForRow(containerId, td.closest('tr[data-r]')) },
       { sep: true },
     );
   } else {
     items.unshift(
-      { note: true, label: readOnlyState[side]
-          ? '🔒 Read-only profile — Edit/Delete disabled'
+      { note: true, icon: readOnlyState[side] ? 'lock' : '', label: readOnlyState[side]
+          ? 'Read-only profile — Edit/Delete disabled'
           : 'Edit/Delete unavailable — this result isn\'t from a single base table (needs a simple SELECT from one table)' },
       { sep: true },
     );
@@ -6234,13 +6331,14 @@ function showCellContextMenu(e, outerId) {
 
   const menu = _ensureCellMenu();
   const previewText = display.length > 80 ? display.slice(0, 77) + '…' : display;
+  const slot = items.some(it => it.icon);
   menu.innerHTML =
     `<div class="cell-ctx-preview" title="${esc(display)}">${esc(col)}: ${esc(previewText)}</div>` +
     items.map((it, i) => it.sep
       ? `<div class="cell-ctx-sep"></div>`
       : it.note
-        ? `<div class="cell-ctx-note">${esc(it.label)}</div>`
-        : `<div class="cell-ctx-item" data-i="${i}">${esc(it.label)}</div>`
+        ? `<div class="cell-ctx-note">${menuIcon(it, slot)}${esc(it.label)}</div>`
+        : `<div class="cell-ctx-item" data-i="${i}">${menuIcon(it, slot)}${esc(it.label)}</div>`
     ).join('');
   menu.querySelectorAll('.cell-ctx-item').forEach(el => {
     el.onclick = () => {
@@ -6351,9 +6449,9 @@ function renderMappingRows() {
   document.getElementById('mappingRows').innerHTML = state.mappings.map((m, i) => `
     <div class="mapping-row">
       <select onchange="updateMapping(${i},'aCol',this.value)">${buildOpts(aCols, m.aCol)}</select>
-      <span>↔</span>
+      <span>${Ico.svg('arrow-left-right', 'ico-sm')}</span>
       <select onchange="updateMapping(${i},'bCol',this.value)">${buildOpts(bCols, m.bCol)}</select>
-        <button class="btn btn-danger btn-sm" aria-label="Remove mapping" onclick="removeMapping(${i})">✕</button>
+        <button class="btn btn-danger btn-sm" aria-label="Remove mapping" onclick="removeMapping(${i})">${Ico.svg('x')}</button>
     </div>
   `).join('');
 }
@@ -6432,8 +6530,8 @@ function renderComparison() {
   });
 
   document.getElementById('compareStats').innerHTML = `
-    <span class="stat-chip stat-match">✓ ${matched} match</span>
-    <span class="stat-chip stat-diff">✗ ${diffCount} differ</span>
+    <span class="stat-chip stat-match">${Ico.svg('check', 'ico-xs')}${matched} match</span>
+    <span class="stat-chip stat-diff">${Ico.svg('x', 'ico-xs')}${diffCount} differ</span>
     <span class="stat-chip ${aStatClass}">${esc(data.aLabel)} only: ${aOnly}</span>
     <span class="stat-chip ${bStatClass}">${esc(data.bLabel)} only: ${bOnly}</span>
     <span style="font-size:11px;color:var(--text-muted);margin-left:auto;">Total: ${compareRows.length} row pairs</span>
@@ -6449,8 +6547,8 @@ function renderComparison() {
 
   const rowsHtml = filtered.map((r, i) => {
     let rowClass, statusClass, statusGlyph;
-    if (r.status === 'match') { rowClass = 'row-match'; statusClass = 'status-match'; statusGlyph = '✓'; }
-    else if (r.status === 'diff') { rowClass = 'row-diff'; statusClass = 'status-diff'; statusGlyph = '≠'; }
+    if (r.status === 'match') { rowClass = 'row-match'; statusClass = 'status-match'; statusGlyph = Ico.svg('check', 'ico-sm') + '<span class="sr-only">match</span>'; }
+    else if (r.status === 'diff') { rowClass = 'row-diff'; statusClass = 'status-diff'; statusGlyph = Ico.svg('x', 'ico-sm') + '<span class="sr-only">differs</span>'; }
     else if (r.status === 'a-only') { rowClass = aRowClass; statusClass = aStatusClass; statusGlyph = aBadge; }
     else { rowClass = bRowClass; statusClass = bStatusClass; statusGlyph = bBadge; }
     const statusBadge = `<span class="status-badge ${statusClass}">${statusGlyph}</span>`;
@@ -6620,7 +6718,7 @@ function saveMsProfiles(profiles) {
 function renderMsProfileToggle() {
   const profiles = loadMsProfiles();
   const container = document.getElementById('msProfileToggle');
-  const addBtn = `<button class="profile-add-btn" aria-label="Add SQL Server connection" title="Add a new SQL Server connection" onclick="openAddConnModal('ms')">＋</button>`;
+  const addBtn = `<button class="profile-add-btn" aria-label="Add SQL Server connection" title="Add a new SQL Server connection" onclick="openAddConnModal('ms')">${Ico.svg('plus', 'ico-xs')}</button>`;
   const _d = window.__defaults?.ms;
   const _defBtn = (_d && _d.server)
     ? `<button class="profile-btn${activeMsProfile === '__default__' ? ' active' : ''}" title="Server default connection from .env\n${esc(_d.server)} · ${esc(_d.user)}" onclick="switchMsToDefault()">Default</button>`
@@ -6631,7 +6729,7 @@ function renderMsProfileToggle() {
       title="${p.readOnly ? 'Read-only profile (writes blocked)\n' : ''}Double-click to rename · Right-click to delete"
       oncontextmenu="return deleteMsProfile(event, this.dataset.profile)"
       ondblclick="renameProfile('ms', this.dataset.profile)"
-      onclick="switchMsProfile(this.dataset.profile)">${p.readOnly ? '🔒 ' : ''}${esc(p.name)}<span class="profile-del" title="Delete profile" onclick="event.stopPropagation();deleteMsProfile(event, this.closest('button').dataset.profile)">×</span></button>`
+      onclick="switchMsProfile(this.dataset.profile)">${p.readOnly ? Ico.svg('lock', 'ico-xs') : ''}${esc(p.name)}<span class="profile-del" title="Delete profile" onclick="event.stopPropagation();deleteMsProfile(event, this.closest('button').dataset.profile)">${Ico.svg('x', 'ico-xs')}</span></button>`
   ).join('') + addBtn;
 }
 
@@ -6709,7 +6807,7 @@ function savePgProfiles(profiles) {
 function renderProfileToggle() {
   const profiles = loadPgProfiles();
   const container = document.getElementById('pgProfileToggle');
-  const addBtn = `<button class="profile-add-btn" aria-label="Add PostgreSQL connection" title="Add a new PostgreSQL connection" onclick="openAddConnModal('pg')">＋</button>`;
+  const addBtn = `<button class="profile-add-btn" aria-label="Add PostgreSQL connection" title="Add a new PostgreSQL connection" onclick="openAddConnModal('pg')">${Ico.svg('plus', 'ico-xs')}</button>`;
   const _d = window.__defaults?.pg;
   const _defBtn = (_d && _d.host)
     ? `<button class="profile-btn${activePgProfile === '__default__' ? ' active' : ''}" title="Server default connection from .env\n${esc(_d.host)}:${esc(_d.port)} · ${esc(_d.user)}" onclick="switchPgToDefault()">Default</button>`
@@ -6720,7 +6818,7 @@ function renderProfileToggle() {
       title="${p.readOnly ? 'Read-only profile (writes blocked)\n' : ''}Double-click to rename · Right-click to delete"
       oncontextmenu="return deletePgProfile(event, this.dataset.profile)"
       ondblclick="renameProfile('pg', this.dataset.profile)"
-      onclick="switchPgProfile(this.dataset.profile)">${p.readOnly ? '🔒 ' : ''}${esc(p.name)}<span class="profile-del" title="Delete profile" onclick="event.stopPropagation();deletePgProfile(event, this.closest('button').dataset.profile)">×</span></button>`
+      onclick="switchPgProfile(this.dataset.profile)">${p.readOnly ? Ico.svg('lock', 'ico-xs') : ''}${esc(p.name)}<span class="profile-del" title="Delete profile" onclick="event.stopPropagation();deletePgProfile(event, this.closest('button').dataset.profile)">${Ico.svg('x', 'ico-xs')}</span></button>`
   ).join('') + addBtn;
 }
 
@@ -6900,7 +6998,7 @@ async function openConnModal(side, blank = false, panel = null, modalOwner = nul
   if (isMsType) {
     document.getElementById('connMsSect').style.display = '';
     document.getElementById('connPgSect').style.display = 'none';
-    document.getElementById('connModalTitle').textContent = blank ? 'Add SQL Server connection' : (isSecondary ? 'SQL Server connection (slot 2)' : 'SQL Server connection');
+    setDialogTitle(document.getElementById('connModalTitle'), blank ? 'Add SQL Server connection' : (isSecondary ? 'SQL Server connection (slot 2)' : 'SQL Server connection'));
     fillMsModal(blank ? {} : (connCache[side] || connCache.ms));
     document.getElementById('connMsSaveProfile').checked = blank;
     document.getElementById('connMsProfileName').value = '';
@@ -6908,7 +7006,7 @@ async function openConnModal(side, blank = false, panel = null, modalOwner = nul
   } else {
     document.getElementById('connPgSect').style.display = '';
     document.getElementById('connMsSect').style.display = 'none';
-    document.getElementById('connModalTitle').textContent = blank ? 'Add PostgreSQL connection' : (isSecondary ? 'PostgreSQL connection (slot 2)' : 'PostgreSQL connection');
+    setDialogTitle(document.getElementById('connModalTitle'), blank ? 'Add PostgreSQL connection' : (isSecondary ? 'PostgreSQL connection (slot 2)' : 'PostgreSQL connection'));
     fillPgModal(blank ? {} : (connCache[side] || connCache.pg));
     document.getElementById('connPgSaveProfile').checked = blank;
     document.getElementById('connPgProfileName').value = '';
@@ -7186,8 +7284,8 @@ function renderEditorFsHead(side) {
     `<span class="efs-conn">${conn ? conn.innerHTML : ''}</span>` +
     `<span class="efs-db">${esc(db?.textContent || 'No database')}</span>` +
     `<span class="efs-health" data-state="${esc(health?.dataset.state || '')}" title="${esc(health?.title || 'Connection health')}">${esc(health?.textContent?.trim() || 'Not checked')}</span>` +
-    (readOnly ? '<span class="ledger-badge ledger-safe">Read-only</span>' : '<span class="efs-writable">Writable</span>') +
-    (prod ? '<span class="ledger-badge ledger-prod">Production</span>' : '');
+    (readOnly ? `<span class="ledger-badge ledger-safe">${Ico.svg('lock', 'ico-xs')}Read-only</span>` : '<span class="efs-writable">Writable</span>') +
+    (prod ? `<span class="ledger-badge ledger-prod">${Ico.svg('shield-alert', 'ico-xs')}Production</span>` : '');
 }
 function openEditorFullscreen(side, opener) {
   const area = _editorAreaFor(side), wrap = document.getElementById(side + 'SqlEditor');
@@ -7278,8 +7376,8 @@ function panelTemplateHTML(id) {
         </div>
         <div class="dynamic-pane-actions">
           <span class="health-dot" id="${id}Health" title="Connection health">Not checked</span>
-          <button class="btn btn-secondary btn-sm" aria-label="Toggle table browser" onclick="toggleSidebar('${id}')" title="Toggle table browser"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><rect x="2.4" y="2.8" width="11.2" height="10.4" rx="1.8"/><path d="M6.2 2.8v10.4"/></svg></button>
-          <button class="dynamic-pane-close" id="${id}ClosePaneBtn" type="button" aria-label="Close pane" onclick="closePanel('${id}')" title="Close pane">×</button>
+          <button class="btn btn-secondary btn-sm" aria-label="Toggle table browser" onclick="toggleSidebar('${id}')" title="Toggle table browser"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-panel-left"/></svg></button>
+          <button class="dynamic-pane-close" id="${id}ClosePaneBtn" type="button" aria-label="Close pane" onclick="closePanel('${id}')" title="Close pane"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-x"/></svg></button>
         </div>
       </div>
       <div class="dynamic-pane-connect-row">
@@ -7290,7 +7388,7 @@ function panelTemplateHTML(id) {
         <select class="pg-db-select" id="${id}ProfileSelect" onchange="connectDynamicProfile('${id}', this.value)" title="Saved connection profile"></select>
         <button class="btn btn-primary btn-sm" id="${id}ConnectBtn" onclick="openDynamicConnModal('${id}')" title="Connect or edit settings">Connect</button>
         <select class="pg-db-select dynamic-db-select" id="${id}DbSelect" onchange="onDbChange('${id}', this.value)" style="display:none" title="Database"></select>
-        <button type="button" class="btn btn-secondary btn-sm" id="${id}DbMenuBtn" aria-label="Database actions" aria-haspopup="menu" title="Database actions" onclick="showDatabaseActions(event,'${id}')" style="display:none">⋯</button>
+        <button type="button" class="btn btn-secondary btn-sm" id="${id}DbMenuBtn" aria-label="Database actions" aria-haspopup="menu" title="Database actions" onclick="showDatabaseActions(event,'${id}')" style="display:none"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-ellipsis"/></svg></button>
         <div class="recent-dbs" id="${id}RecentDbs"></div>
       </div>
     </div>
@@ -7303,33 +7401,36 @@ function panelTemplateHTML(id) {
       <div class="table-sidebar" id="${id}Sidebar">
         <div class="sidebar-search">
           <div class="search-wrap">
-            <input type="text" placeholder="Search tables/columns…" oninput="filterTables('${id}', this.value)" onkeydown="sidebarKeyNav('${id}', event)" id="${id}Search">
-            <button class="search-clear" type="button" aria-label="Clear table search" title="Clear" onclick="clearTableSearch('${id}')">×</button>
+            <svg class="ico ico-sm search-ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-search"/></svg><input type="text" placeholder="Search tables/columns…" oninput="filterTables('${id}', this.value)" onkeydown="sidebarKeyNav('${id}', event)" id="${id}Search">
+            <button class="search-clear" type="button" aria-label="Clear table search" title="Clear" onclick="clearTableSearch('${id}')"><svg class="ico ico-xs" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-x"/></svg></button>
+          </div>
+          <div style="display:flex;gap:4px;margin-top:4px">
+            <button class="history-btn counts-btn" onclick="loadRowCounts('${id}')" title="Load row counts"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-hash"/></svg><span>Row counts</span></button>
+            <button class="history-btn counts-btn refresh-objects-btn" onclick="refreshObjects('${id}')" aria-label="Refresh tables, views and functions" title="Refresh objects"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-refresh-cw"/></svg></button>
           </div>
         </div>
-        <button class="history-btn counts-btn" onclick="loadRowCounts('${id}')" title="Load row counts"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M5.6 2.8 4.6 13.2M11.4 2.8l-1 10.4M3 6h10.2M2.8 10h10.2"/></svg><span>Row counts</span></button>
         <div class="table-list" id="${id}TableList" role="tree" aria-label="Connection objects"><div class="loading-text">Connect to begin</div></div>
       </div>
       <div class="sidebar-resize" id="${id}SidebarResize" role="separator" aria-orientation="vertical" aria-label="Resize table browser" aria-valuemin="120" aria-valuemax="500" aria-valuenow="240" tabindex="0" onkeydown="resizeByKeyboard(event,this)"></div>
       <div class="editor-area">
-        <div class="editor-fs-head"><span class="efs-target" aria-live="polite"></span><span class="efs-hint"><kbd>Esc</kbd>to exit</span><button type="button" class="btn btn-secondary btn-sm efs-close" id="${id}EditorFullCloseBtn" onclick="closeEditorFullscreen()" title="Exit full window (Esc)"><svg class="ico fs-ico-restore" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.8 6h2.4A.8.8 0 0 0 6 5.2V2.8M13.2 6h-2.4a.8.8 0 0 1-.8-.8V2.8M2.8 10h2.4a.8.8 0 0 1 .8.8v2.4M13.2 10h-2.4a.8.8 0 0 0-.8.8v2.4"/></svg><span>Exit full window</span></button></div>
+        <div class="editor-fs-head"><span class="efs-target" aria-live="polite"></span><span class="efs-hint"><kbd>Esc</kbd>to exit</span><button type="button" class="btn btn-secondary btn-sm efs-close" id="${id}EditorFullCloseBtn" onclick="closeEditorFullscreen()" title="Exit full window (Esc)"><svg class="ico fs-ico-restore" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-minimize"/></svg><span>Exit full window</span></button></div>
         <div class="tab-bar" id="${id}TabBar" role="tablist" aria-label="Query tabs"></div>
         <div class="editor-wrapper">
           <div class="editor-toolbar">
-            <button class="btn btn-primary btn-sm run-btn" id="${id}ExecBtn" onclick="executeSide('${id}')" title="Run (Ctrl+Enter)"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 3.2v9.6L12.6 8z" fill="currentColor" stroke="none"/></svg><span>Run</span><kbd>Ctrl&nbsp;&crarr;</kbd></button>
-            <button class="btn btn-danger btn-sm" id="${id}CancelBtn" onclick="cancelSide('${id}')" style="display:none" title="Cancel running query"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><rect x="4" y="4" width="8" height="8" rx="1.5" fill="currentColor" stroke="none"/></svg><span>Cancel</span></button>
+            <button class="btn btn-primary btn-sm run-btn" id="${id}ExecBtn" onclick="executeSide('${id}')" title="Run (Ctrl+Enter)"><svg class="ico ico-fill" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-play"/></svg><span>Run</span><kbd>Ctrl&nbsp;&crarr;</kbd></button>
+            <button class="btn btn-danger btn-sm" id="${id}CancelBtn" onclick="cancelSide('${id}')" style="display:none" title="Cancel running query"><svg class="ico ico-fill" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-square"/></svg><span>Cancel</span></button>
             <i class="tb-sep" aria-hidden="true"></i>
-            <button class="history-btn" onclick="toggleHistory('${id}', event)" title="Query history"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="5.6"/><path d="M8 4.9V8l2.1 1.4"/></svg><span>History</span></button>
-            <button class="history-btn" onclick="toggleSnippets('${id}', event)" title="SQL Snippets"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M6.2 2.8c-1.5 0-1.7.9-1.7 2.2v1.2c0 .9-.5 1.5-1.5 1.8 1 .3 1.5.9 1.5 1.8V11c0 1.3.2 2.2 1.7 2.2M9.8 2.8c1.5 0 1.7.9 1.7 2.2v1.2c0 .9.5 1.5 1.5 1.8-1 .3-1.5.9-1.5 1.8V11c0 1.3-.2 2.2-1.7 2.2"/></svg><span>Snippets</span></button>
+            <button class="history-btn" onclick="toggleHistory('${id}', event)" title="Query history"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-history"/></svg><span>History</span></button>
+            <button class="history-btn" onclick="toggleSnippets('${id}', event)" title="SQL Snippets"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-braces"/></svg><span>Snippets</span></button>
             <i class="tb-sep" aria-hidden="true"></i>
-            <button class="history-btn" onclick="formatSql('${id}')" title="Format SQL (Shift+Ctrl+F)"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 4h11M2.5 8h7M2.5 12h9"/></svg><span>Format</span></button>
-            <label class="history-btn" title="Open SQL file"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 4.6A1.6 1.6 0 0 1 3.6 3h2.7l1.4 1.6h4.7A1.6 1.6 0 0 1 14 6.2v5.2a1.6 1.6 0 0 1-1.6 1.6H3.6A1.6 1.6 0 0 1 2 11.4z"/></svg><span>Open</span><input type="file" accept=".sql,.txt" style="display:none" onchange="openSqlFile('${id}',this)"></label>
-            <button class="history-btn" onclick="saveSqlFile('${id}')" title="Download .sql"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.6v7.2M5.2 7.2 8 10l2.8-2.8M3 13h10"/></svg><span>Save .sql</span></button>
-            <button class="history-btn" onclick="explainSide('${id}')" title="Query plan"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.2"/><path d="m10.2 10.2 3.3 3.3"/></svg><span>Explain</span></button>
+            <button class="history-btn" onclick="formatSql('${id}')" title="Format SQL (Shift+Ctrl+F)"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-wand-sparkles"/></svg><span>Format</span></button>
+            <label class="history-btn" title="Open SQL file"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-folder-open"/></svg><span>Open</span><input type="file" accept=".sql,.txt" style="display:none" onchange="openSqlFile('${id}',this)"></label>
+            <button class="history-btn" onclick="saveSqlFile('${id}')" title="Download .sql"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-download"/></svg><span>Save .sql</span></button>
+            <button class="history-btn" onclick="explainSide('${id}')" title="Query plan"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-list-tree"/></svg><span>Explain</span></button>
             <i class="tb-spacer" aria-hidden="true"></i>
             <span id="${id}RunBadge" class="run-badge"></span>
-            <button class="btn btn-danger btn-sm btn-quiet" onclick="clearSide('${id}')" title="Clear the editor"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="m4.2 4.2 7.6 7.6M11.8 4.2l-7.6 7.6"/></svg><span>Clear</span></button>
-            <button class="history-btn editor-full-btn" id="${id}EditorFullBtn" type="button" aria-label="Edit query full window" aria-pressed="false" title="Edit query full window" onclick="toggleEditorFullscreen('${id}',this)"><svg class="ico fs-ico-expand" viewBox="0 0 16 16" aria-hidden="true"><path d="M6 2.8H3.6a.8.8 0 0 0-.8.8V6M10 2.8h2.4a.8.8 0 0 1 .8.8V6M6 13.2H3.6a.8.8 0 0 1-.8-.8V10M10 13.2h2.4a.8.8 0 0 0 .8-.8V10"/></svg><svg class="ico fs-ico-restore" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.8 6h2.4A.8.8 0 0 0 6 5.2V2.8M13.2 6h-2.4a.8.8 0 0 1-.8-.8V2.8M2.8 10h2.4a.8.8 0 0 1 .8.8v2.4M13.2 10h-2.4a.8.8 0 0 0-.8.8v2.4"/></svg></button>
+            <button class="btn btn-danger btn-sm btn-quiet" onclick="clearSide('${id}')" title="Clear the editor"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-eraser"/></svg><span>Clear</span></button>
+            <button class="history-btn editor-full-btn" id="${id}EditorFullBtn" type="button" aria-label="Edit query full window" aria-pressed="false" title="Edit query full window" onclick="toggleEditorFullscreen('${id}',this)"><svg class="ico fs-ico-expand" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-maximize"/></svg><svg class="ico fs-ico-restore" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-minimize"/></svg></button>
           </div>
         </div>
         <div class="cm-editor-wrap" id="${id}SqlEditor"></div>
@@ -7345,14 +7446,14 @@ function panelTemplateHTML(id) {
             <span class="exec-time" id="${id}ExecTime"></span>
             <div class="find-in-results"><div class="find-wrap">
               <input type="text" id="${id}FindInput" placeholder="Find in results…" oninput="scheduleGlobalFilter('${id}',this.value)">
-              <button class="find-clear" type="button" aria-label="Clear result filter" onclick="clearGlobalFilter('${id}')">×</button>
+              <button class="find-clear" type="button" aria-label="Clear result filter" onclick="clearGlobalFilter('${id}')"><svg class="ico ico-xs" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-x"/></svg></button>
             </div></div>
             <span class="cell-preview" id="${id}CellPreview"></span>
-            <span class="export-group" role="group" aria-label="CSV"><span class="export-label">CSV</span><button class="export-btn" id="${id}CopyBtn" onclick="copyCSV('${id}')" title="Copy as CSV" aria-label="Copy as CSV"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><rect x="5.4" y="5.4" width="7.6" height="7.6" rx="1.6"/><path d="M10.6 5.4V4.2A1.6 1.6 0 0 0 9 2.6H4.2A1.6 1.6 0 0 0 2.6 4.2V9A1.6 1.6 0 0 0 4.2 10.6h1.2"/></svg></button><button class="export-btn" id="${id}DownloadBtn" onclick="downloadCSV('${id}')" title="Download CSV" aria-label="Download CSV"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.6v7.2M5.2 7.2 8 10l2.8-2.8M3 13h10"/></svg></button></span>
-            <span class="export-group" role="group" aria-label="JSON"><span class="export-label">JSON</span><button class="export-btn" id="${id}CopyJsonBtn" onclick="copyJSON('${id}')" title="Copy as JSON" aria-label="Copy as JSON"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><rect x="5.4" y="5.4" width="7.6" height="7.6" rx="1.6"/><path d="M10.6 5.4V4.2A1.6 1.6 0 0 0 9 2.6H4.2A1.6 1.6 0 0 0 2.6 4.2V9A1.6 1.6 0 0 0 4.2 10.6h1.2"/></svg></button><button class="export-btn" id="${id}DownloadJsonBtn" onclick="downloadJSON('${id}')" title="Download JSON" aria-label="Download JSON"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.6v7.2M5.2 7.2 8 10l2.8-2.8M3 13h10"/></svg></button></span>
-            <button class="export-btn export-chart" id="${id}ChartBtn" onclick="openChart('${id}')" title="Chart these results"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 13V8.5M8 13V3.5M12.5 13V6.5"/></svg><span>Chart</span></button><button class="export-btn export-more" id="${id}MoreBtn" type="button" aria-label="Result actions" title="More result actions" onclick="showResultActions(event,'${id}')"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><circle cx="3.6" cy="8" r="1" fill="currentColor" stroke="none"/><circle cx="8" cy="8" r="1" fill="currentColor" stroke="none"/><circle cx="12.4" cy="8" r="1" fill="currentColor" stroke="none"/></svg></button><button class="export-btn export-full" id="${id}FullBtn" type="button" aria-label="View results full window" title="View results full window" onclick="toggleResultsFullscreen('${id}',this)"><svg class="ico fs-ico-expand" viewBox="0 0 16 16" aria-hidden="true"><path d="M6 2.8H3.6a.8.8 0 0 0-.8.8V6M10 2.8h2.4a.8.8 0 0 1 .8.8V6M6 13.2H3.6a.8.8 0 0 1-.8-.8V10M10 13.2h2.4a.8.8 0 0 0 .8-.8V10"/></svg><svg class="ico fs-ico-restore" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.8 6h2.4A.8.8 0 0 0 6 5.2V2.8M13.2 6h-2.4a.8.8 0 0 1-.8-.8V2.8M2.8 10h2.4a.8.8 0 0 1 .8.8v2.4M13.2 10h-2.4a.8.8 0 0 0-.8.8v2.4"/></svg></button><button class="export-btn results-fs-close" id="${id}FullCloseBtn" type="button" aria-label="Close full window results" title="Close full window (Esc)" onclick="closeResultsFullscreen()"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="m4.2 4.2 7.6 7.6M11.8 4.2l-7.6 7.6"/></svg><span>Close</span></button>
+            <span class="export-group" role="group" aria-label="CSV"><span class="export-label">CSV</span><button class="export-btn" id="${id}CopyBtn" onclick="copyCSV('${id}')" title="Copy as CSV" aria-label="Copy as CSV"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-copy"/></svg></button><button class="export-btn" id="${id}DownloadBtn" onclick="downloadCSV('${id}')" title="Download CSV" aria-label="Download CSV"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-download"/></svg></button></span>
+            <span class="export-group" role="group" aria-label="JSON"><span class="export-label">JSON</span><button class="export-btn" id="${id}CopyJsonBtn" onclick="copyJSON('${id}')" title="Copy as JSON" aria-label="Copy as JSON"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-copy"/></svg></button><button class="export-btn" id="${id}DownloadJsonBtn" onclick="downloadJSON('${id}')" title="Download JSON" aria-label="Download JSON"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-download"/></svg></button></span>
+            <button class="export-btn export-chart" id="${id}ChartBtn" onclick="openChart('${id}')" title="Chart these results"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-chart-column"/></svg><span>Chart</span></button><button class="export-btn export-more" id="${id}MoreBtn" type="button" aria-label="Result actions" title="More result actions" onclick="showResultActions(event,'${id}')"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-ellipsis"/></svg></button><button class="export-btn export-full" id="${id}FullBtn" type="button" aria-label="View results full window" title="View results full window" onclick="toggleResultsFullscreen('${id}',this)"><svg class="ico fs-ico-expand" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-maximize"/></svg><svg class="ico fs-ico-restore" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-minimize"/></svg></button><button class="export-btn results-fs-close" id="${id}FullCloseBtn" type="button" aria-label="Close full window results" title="Close full window (Esc)" onclick="closeResultsFullscreen()"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-x"/></svg><span>Close</span></button>
           </div>
-          <div class="results-scroll" id="${id}Results" role="tabpanel"><div class="empty-state"><svg class="empty-ico" viewBox="0 0 48 48" aria-hidden="true"><rect x="7" y="9" width="34" height="30" rx="4"/><path d="M7 17h34M17 17v22M7 25h34"/></svg><strong>Connect, then run a query</strong><span>Pick a connection above, write a query, then press <kbd>Ctrl</kbd> <kbd>Enter</kbd> to run it.</span></div></div>
+          <div class="results-scroll" id="${id}Results" role="tabpanel"><div class="empty-state"><svg class="ico empty-ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-table"/></svg><strong>Connect, then run a query</strong><span>Pick a connection above, write a query, then press <kbd>Ctrl</kbd> <kbd>Enter</kbd> to run it.</span></div></div>
         </div>
       </div>
     </div>
@@ -7460,7 +7561,7 @@ async function openDynamicConnModal(side) {
     }
     if (!opened) return false;
     connModalPanel = side;
-    document.getElementById('connModalTitle').textContent = `Connect ${panelTitle}`;
+    setDialogTitle(document.getElementById('connModalTitle'), `Connect ${panelTitle}`);
     if (profileInput) {
      if (engine === 'ms') {
       fillMsModal(profileInput); document.getElementById('connMsReadOnly').checked = !!profileInput.readOnly;
@@ -7576,7 +7677,7 @@ function _panelExtraKeys(id) {
     'Up':     (cm) => { if (AC.isOpen()) { AC.navigate(-1); } else return CodeMirror.Pass; },
     'Down':   (cm) => { if (AC.isOpen()) { AC.navigate(1);  } else return CodeMirror.Pass; },
     'Enter':  (cm) => { if (AC.isOpen()) { AC.select(); }    else return CodeMirror.Pass; },
-    'Tab':    (cm) => { if (AC.isOpen()) { AC.select(); return; } cm.replaceSelection('  '); },
+    'Tab':    (cm) => { if (AC.isOpen()) { AC.select(); return; } if (templateRangeAt(cm, cm.getCursor()) && selectNextPlaceholder(cm)) return; cm.replaceSelection('  '); },
     'Esc': (cm) => { if (AC.isOpen()) { AC.hide(); }      else return CodeMirror.Pass; }, // CodeMirror 5 names the key 'Esc'
     'Ctrl-/': toggleComment,
     'Cmd-/':  toggleComment,
@@ -7799,9 +7900,6 @@ async function closeExtraPanels() {
 // ── NEW FEATURES ─────────────────────────────────────────────────────────────
 
 // ── Copy row as INSERT ────────────────────────────────────────────────────────
-function _quoteIdent(side, name) {
-  return srvType(side) === 'ms' ? `[${name.replace(/]/g, ']]')}]` : `"${name.replace(/"/g, '""')}"`;
-}
 function _quoteSqlValue(v) {
   if (v === null || v === undefined) return 'NULL';
   if (typeof v === 'number') return String(v);
@@ -7880,7 +7978,7 @@ async function fetchPk(side, schema, table) {
   const db = state[side].db;
   const data = await api(`${srvApi(side)}/pk?db=${encodeURIComponent(db)}&schema=${encodeURIComponent(schema)}&table=${encodeURIComponent(table)}`);
   const cols = (data && data.columns) || [];
-  pkCache.set(key, cols);
+  if (state[side].db === db) pkCache.set(key, cols); // the pane may have moved on meanwhile
   return cols;
 }
 
@@ -8107,8 +8205,8 @@ function showRowEditBar(tr, tKey) {
   if (!bar) { bar = document.createElement('div'); bar.id = 'rowEditBar'; document.body.appendChild(bar); }
   bar.innerHTML =
     `<span style="margin-right:4px;font-size:12px">Editing row in <b>${esc(tKey || '')}</b> — change any fields, then</span>` +
-    `<button class="btn btn-primary btn-sm" onclick="applyRowEdit()">✓ Apply</button>` +
-    `<button class="btn btn-secondary btn-sm" onclick="cancelRowEdit()">✕ Cancel</button>`;
+    `<button class="btn btn-primary btn-sm" onclick="applyRowEdit()">${Ico.svg('check')}Apply</button>` +
+    `<button class="btn btn-secondary btn-sm" onclick="cancelRowEdit()">${Ico.svg('x')}Cancel</button>`;
   const r = tr.getBoundingClientRect();
   bar.style.cssText =
     `position:fixed;z-index:10000;display:flex;align-items:center;gap:6px;` +
@@ -8262,37 +8360,88 @@ function clearGlobalFilter(side) {
 async function loadRowCounts(side) {
   const tables = getFilteredTables(side);
   if (!tables.length) { showToast('No tables loaded', 'info'); return; }
+  const db = state[side]?.db;
+  if (!db) { showToast('Pick a database first.', 'info'); return; }
   showToast(`Fetching row counts for ${tables.length} tables…`, 'info');
   const endpoint = srvApi(side) + '/query';
-  const db = side === 'ms'
-    ? document.getElementById('msDbSelect')?.value
-    : document.getElementById('pgDbSelect')?.value;
+  const hint = srvType(side) === 'ms' ? ' WITH (NOLOCK)' : '';
+  // A database switch meanwhile owns the sidebar: stop quietly.
+  const current = () => state[side]?.db === db;
   const batchSize = 5;
   for (let i = 0; i < tables.length; i += batchSize) {
     const batch = tables.slice(i, i + batchSize);
     await Promise.all(batch.map(async t => {
-      const qualName = srvType(side) === 'ms'
-        ? `[${t.schema}].[${t.name}]`
-        : `"${t.schema}"."${t.name}"`;
-      const hint = srvType(side) === 'ms' ? ' WITH (NOLOCK)' : '';
-      const sql = `SELECT COUNT(*) AS n FROM ${qualName}${hint}`;
+      const sql = `SELECT COUNT(*) AS n FROM ${_quoteIdent(side, t.schema)}.${_quoteIdent(side, t.name)}${hint}`;
       try {
-        const body = srvType(side) === 'ms' ? { sql, database: db } : { sql };
-        const res = await fetch(endpoint, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(body)
-        });
-        const data = await res.json();
+        const data = await api(endpoint, 'POST', { query: sql, database: db });
+        if (!current()) return;
         const rows = data.results?.[0]?.rows;
         if (rows?.length) {
           tableRowCounts[side].set(`${t.schema}.${t.name}`, rows[0].n ?? rows[0].N ?? Object.values(rows[0])[0]);
         }
       } catch {}
     }));
-    renderTableList(side);
+    if (!current()) return;
+    renderTableList(side, getFilteredTables(side));
   }
   showToast('Row counts loaded', 'success');
+}
+
+// ── Refresh objects ───────────────────────────────────────────────────────────
+// Sidebar refresh button: reloads the current database's tables, views and
+// functions/procedures, so an object created from the editor shows up without
+// switching database. Editor tabs and the expanded/collapsed schema state (in
+// localStorage) are left alone.
+const _refreshingObjects = {};
+function countNoun(n, noun) {
+  return `${n} ${noun}${n === 1 ? '' : 's'}`;
+}
+// Swaps in freshly loaded lists. The active and expanded tables stay as they are
+// while they still exist; dropped ones are forgotten. This pane's cached columns
+// and primary keys are dropped so they reload. Returns the tables/views whose
+// columns the sidebar shows right now: the expanded ones and the active one.
+function applyRefreshedObjects(side, tables, views, procedures) {
+  Object.assign(state[side], { tables, views, procedures });
+  clearPaneSchemaCache(side);
+  const tableKeys = new Set(tables.map(t => `${t.schema}.${t.name}`));
+  const live = new Map([...tables.map(t => [`${t.schema}.${t.name}`, t]), ...views.map(v => [`view:${v.schema}.${v.name}`, v])]);
+  const active = activeTableKey[side];
+  if (active && !live.has(active) && !procedures.some(p => `proc:${p.schema}.${p.name}` === active)) activeTableKey[side] = null;
+  expandedTables[side].forEach(key => { if (!tableKeys.has(key)) expandedTables[side].delete(key); });
+  const wanted = new Map();
+  [...expandedTables[side], activeTableKey[side]].forEach(key => {
+    const rel = live.get(key);
+    if (rel) wanted.set(key, { schema: rel.schema, name: rel.name });
+  });
+  return [...wanted.values()];
+}
+async function refreshObjects(side) {
+  if (_refreshingObjects[side]) return;
+  const db = state[side]?.db;
+  if (!db) { showToast('Pick a database first.', 'info'); return; }
+  const btn = document.getElementById(side + 'Sidebar')?.querySelector('.refresh-objects-btn');
+  // A database switch that starts while this loads owns the sidebar; drop this result.
+  const generation = paneLoadGeneration[side];
+  const current = () => isPaneLoadCurrent(side, generation) && state[side].db === db;
+  _refreshingObjects[side] = true;
+  btn?.setAttribute('aria-busy', 'true');
+  try {
+    const { tables, views, procedures } = await loadObjectLists(side, db);
+    if (!current()) return;
+    const wanted = applyRefreshedObjects(side, tables, views, procedures);
+    renderTableList(side, getFilteredTables(side));
+    const procNoun = srvType(side) === 'ms' ? 'procedure' : 'function';
+    showToast(`Refreshed · ${countNoun(tables.length, 'table')}, ${countNoun(views.length, 'view')}, ${countNoun(procedures.length, procNoun)}`, 'success');
+    if (wanted.length) {
+      await Promise.all(wanted.map(t => fetchTableCols(side, db, t.schema, t.name)));
+      if (current()) renderTableList(side, getFilteredTables(side));
+    }
+  } catch (e) {
+    if (current()) showToast(`Refresh failed: ${e.message}`, 'error');
+  } finally {
+    _refreshingObjects[side] = false;
+    btn?.removeAttribute('aria-busy');
+  }
 }
 
 // ── Query snippets ────────────────────────────────────────────────────────────
@@ -8310,10 +8459,7 @@ function toggleSnippets(side, e) {
   const isOpen = el.classList.contains('open');
   // Close all popovers first
   document.querySelectorAll('.snippets-popover.open').forEach(p => p.classList.remove('open'));
-  if (!isOpen) {
-    renderSnippets(side);
-    el.classList.add('open');
-  }
+  if (!isOpen) openSnippetsPopover(side);
 }
 
 // One listener for the life of the page, mirroring the history popover. The
@@ -8425,6 +8571,7 @@ function resolveTheme(pref) {
   return pref;
 }
 
+const THEME_ICON = { dark: 'moon', light: 'sun', system: 'monitor' };
 function applyTheme(pref) {
   const resolved = resolveTheme(pref);
   document.documentElement.setAttribute('data-theme', resolved);
@@ -8432,9 +8579,8 @@ function applyTheme(pref) {
   if (typeof msEditor !== 'undefined' && msEditor) msEditor.setOption('theme', cmTheme);
   if (typeof pgEditor !== 'undefined' && pgEditor) pgEditor.setOption('theme', cmTheme);
   const btn = document.getElementById('themeToggleBtn');
-  if (btn) {
-    btn.textContent = `Theme: ${pref[0].toUpperCase()}${pref.slice(1)}`;
-    btn.dataset.ico = `theme-${pref}`;
+  if (btn && typeof Ico !== 'undefined') {
+    btn.innerHTML = Ico.svg(THEME_ICON[pref] || 'monitor', 'ico-sm') + esc(`Theme: ${pref[0].toUpperCase()}${pref.slice(1)}`);
     btn.title = `Theme: ${pref} (click to cycle)`;
     btn.setAttribute('aria-label', `Theme: ${pref}`);
   }
@@ -8490,7 +8636,7 @@ function renderRecentDbs(side) {
   const list = getRecentDbs(side).filter(x => x && x !== current).slice(0, 4);
   if (!list.length) { el.innerHTML = ''; el.style.display = 'none'; return; }
   el.style.display = 'flex';
-  el.innerHTML = list.map(d => `<button class="recent-db-chip" data-db="${esc(d)}" title="Switch to ${esc(d)}">${esc(d)}</button>`).join('');
+  el.innerHTML = Ico.svg('refresh-cw', 'ico-xs') + list.map(d => `<button class="recent-db-chip" data-db="${esc(d)}" title="Switch to ${esc(d)}">${esc(d)}</button>`).join('');
   el.querySelectorAll('.recent-db-chip').forEach(b => {
     b.onclick = () => quickSwitchDb(side, b.dataset.db);
   });
@@ -8513,12 +8659,8 @@ function showToast(message, type = 'info', persist = false, action = null) {
   const toast = document.createElement('div');
   toast.className = `toast toast-${type}`;
   toast.setAttribute('role', type === 'error' ? 'alert' : 'status');
-  const icons = {
-    success: '<path d="m3.6 8.4 2.9 2.9 5.9-6.4"/>',
-    error: '<circle cx="8" cy="8" r="5.8"/><path d="m6 6 4 4M10 6l-4 4"/>',
-    info: '<circle cx="8" cy="8" r="5.8"/><path d="M8 7.4v3.4M8 5.2h.01"/>',
-  };
-  const icon = `<svg class="ico" viewBox="0 0 16 16" aria-hidden="true">${icons[type] || icons.info}</svg>`;
+  const icons = { success: '#i-circle-check', error: '#i-circle-x', info: '#i-info' };
+  const icon = `<svg class="ico ico-lg" viewBox="0 0 24 24" aria-hidden="true"><use href="${icons[type] || icons.info}"/></svg>`;
   toast.innerHTML = `<span class="toast-ico">${icon}</span><span class="toast-msg">${esc(message)}</span>`;
   if (action && typeof action.run === 'function' && action.label) {
     const button = document.createElement('button');
@@ -8584,8 +8726,9 @@ function renderQueryError(side, e, query) {
   </div>`;
 }
 
+// Escapes for HTML text and for quoted attribute values alike.
 function esc(s) {
-  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
 }
 function escAttr(s) {
   return esc(s).replace(/"/g, '&quot;').replace(/'/g, '&#39;');
@@ -8979,7 +9122,7 @@ async function fetchTableCols(side, db, schema, table) {
   const sp = schema ? `&schema=${encodeURIComponent(schema)}` : '';
   try {
     const cols = await api(`${srvApi(side)}/columns?db=${encodeURIComponent(db)}&table=${encodeURIComponent(table)}${sp}`);
-    colCache[key] = cols;
+    if (state[side]?.db === db) colCache[key] = cols; // the pane may have moved on meanwhile
     return cols;
   } catch { return []; }
 }
@@ -8998,6 +9141,11 @@ function parseInsertTableRef(token) {
   if ((m = token.match(/^"([^"]+)"$/)))                  return { schema: null, name: m[1] };
   if ((m = token.match(/^(\w+)$/)))                      return { schema: null, name: m[1] };
   return null;
+}
+
+// Identity/computed columns arrive flagged identity; SQL Server timestamp/rowversion cannot be written either.
+function isInsertableColumn(c, dialect) {
+  return !c.identity && !(dialect === 'ms' && /^(timestamp|rowversion)$/i.test(String(c.type || '').trim()));
 }
 
 function maybeAutofillInsert(editor) {
@@ -9030,7 +9178,7 @@ function maybeAutofillInsert(editor) {
   }
   const cols = colCache[`${side}:${schema}.${name}`];
   if (!cols || !cols.length) return;
-  const insertable = cols.filter(c => !c.identity);
+  const insertable = cols.filter(c => isInsertableColumn(c, srvType(side)));
   if (!insertable.length) return;
 
   const quote = srvType(side) === 'ms' ? (s) => `[${s}]` : (s) => `"${s}"`;
@@ -9048,22 +9196,45 @@ function maybeAutofillInsert(editor) {
   });
 }
 
+// The template inserted last (insertTemplateText) keeps a marker over its text,
+// `editor._tplRange`. Returns that range when `pos` lies inside it, else null.
+// CodeMirror drops the mark once its text is deleted (or setValue swaps the doc).
+function templateRangeAt(editor, pos) {
+  const mark = editor._tplRange;
+  const range = mark && mark.find();
+  if (!range) { editor._tplRange = null; return null; }
+  return CodeMirror.cmpPos(pos, range.from) >= 0 && CodeMirror.cmpPos(pos, range.to) <= 0 ? range : null;
+}
+function clearTemplateRange(editor) {
+  if (editor._tplRange) editor._tplRange.clear();
+  editor._tplRange = null;
+}
+
 // Plain line scan rather than getSearchCursor: that needs the searchcursor addon,
 // which is not loaded. It threw inside the Tab key handler, so CodeMirror never
 // claimed the key and the browser moved focus out of the editor onto the divider.
-function selectNextPlaceholder(editor, fromPos) {
-  const start = fromPos || editor.getCursor();
-  const lastLine = Math.min(editor.lastLine(), start.line + 4);
+function selectPlaceholderBetween(editor, start, end) {
   const re = /<[^<>\s]+>/g;
-  for (let line = start.line; line <= lastLine; line++) {
+  for (let line = start.line; line <= end.line; line++) {
     re.lastIndex = line === start.line ? start.ch : 0;
     const m = re.exec(editor.getLine(line));
-    if (m) {
+    if (m && (line < end.line || m.index + m[0].length <= end.ch)) {
       editor.setSelection({ line, ch: m.index }, { line, ch: m.index + m[0].length });
       return true;
     }
   }
   return false;
+}
+// Inside a just-inserted template Tab walks its blanks only, never text below it;
+// past the last one it goes back to the first blank still left, so Tab never types
+// over a selected blank. Once every blank is filled in, or outside a template, it
+// looks four lines ahead, as before.
+function selectNextPlaceholder(editor, fromPos) {
+  const start = fromPos || editor.getCursor();
+  let tpl = templateRangeAt(editor, start);
+  if (tpl && !/<[^<>\s]+>/.test(editor.getRange(tpl.from, tpl.to))) { clearTemplateRange(editor); tpl = null; }
+  if (tpl) return selectPlaceholderBetween(editor, start, tpl.to) || selectPlaceholderBetween(editor, tpl.from, tpl.to);
+  return selectPlaceholderBetween(editor, start, { line: Math.min(editor.lastLine(), start.line + 4), ch: Infinity });
 }
 
 function parseAliasMap(sqlText) {
@@ -9823,7 +9994,7 @@ function jvWalk(value, prefix, trailingComma, lines, depth) {
     const id = ++_jvId;
     const sum = `${value.length} ${value.length === 1 ? 'item' : 'items'}`;
     lines.push(jvLine(
-      `${prefix}<span class="jv-toggle" onclick="jvToggle(this)" data-id="${id}">▾</span>[` +
+      `${prefix}<span class="jv-toggle open" onclick="jvToggle(this)" data-id="${id}">${Ico.svg('chevron-right', 'ico-xs chev-rot')}</span>[` +
       `<span class="jv-summary" style="display:none">…${sum}]${tail}</span>`, depth));
     lines.push(`<div class="jv-group" data-id="${id}">`);
     value.forEach((v, i) => jvWalk(v, '', i < value.length - 1, lines, depth + 1));
@@ -9840,7 +10011,7 @@ function jvWalk(value, prefix, trailingComma, lines, depth) {
     const id = ++_jvId;
     const sum = `${keys.length} ${keys.length === 1 ? 'key' : 'keys'}`;
     lines.push(jvLine(
-      `${prefix}<span class="jv-toggle" onclick="jvToggle(this)" data-id="${id}">▾</span>{` +
+      `${prefix}<span class="jv-toggle open" onclick="jvToggle(this)" data-id="${id}">${Ico.svg('chevron-right', 'ico-xs chev-rot')}</span>{` +
       `<span class="jv-summary" style="display:none">…${sum}}${tail}</span>`, depth));
     lines.push(`<div class="jv-group" data-id="${id}">`);
     keys.forEach((k, i) => {
@@ -9860,7 +10031,7 @@ function jvToggle(el) {
   if (!group) return;
   const willCollapse = group.style.display !== 'none';
   group.style.display = willCollapse ? 'none' : '';
-  el.textContent = willCollapse ? '▸' : '▾';
+  el.classList.toggle('open', !willCollapse);
   const line = el.closest('.jv-line');
   if (line) {
     const summary = line.querySelector('.jv-summary');
@@ -10215,20 +10386,233 @@ function insertSnippet(side, id) {
 function renderSnippets(side) {
   const el = document.getElementById(side + 'SnippetsPopover');
   if (!el) return;
-  const list = getSnippets();
-  el.innerHTML =
-    `<div class="history-header">
-       <strong>Snippets</strong>
-       <button class="btn btn-secondary btn-sm" style="margin-left:auto" onclick="addSnippet('${side}')">+ Save current</button>
-     </div>` +
-    (list.length
-      ? list.map(sn =>
+  const view = _snippetsView;
+  const tab = (id, label) => `<button type="button" class="snip-tab" role="tab" id="${side}SnipTab-${id}" aria-selected="${view === id}" aria-controls="${side}SnipPanel" tabindex="${view === id ? 0 : -1}" onclick="setSnippetsView('${side}', '${id}')">${label}</button>`;
+  const head =
+    `<div class="snip-head">` +
+      `<div class="snip-tabs" role="tablist" aria-label="Snippets">${tab('templates', 'Templates')}${tab('mine', 'My snippets')}</div>` +
+      (view === 'mine'
+        ? `<button class="btn btn-secondary btn-sm" onclick="addSnippet('${side}')">${Ico.svg('plus')}Save current</button>`
+        : `<span class="snip-dialect">${esc(srvLabel(side))}</span>`) +
+    `</div>`;
+  let body;
+  if (view === 'mine') {
+    const list = getSnippets();
+    body = list.length
+      ? `<div class="snippets-list">` + list.map(sn =>
           `<div class="snippet-item">` +
-            `<span class="snippet-name" onclick="insertSnippet('${side}', ${sn.id})" title="${esc(sn.text)}">${esc(sn.name)}</span>` +
-            `<span class="snippet-del" onclick="deleteSnippet(${sn.id})" title="Delete snippet">✕</span>` +
+            `<button type="button" class="snippet-name" onclick="insertSnippet('${side}', ${sn.id})" title="${esc(sn.text)}">${esc(sn.name)}</button>` +
+            `<button type="button" class="snippet-del" onclick="deleteSnippet(${sn.id})" aria-label="Delete snippet" title="Delete snippet">${Ico.svg('x', 'ico-sm')}</button>` +
           `</div>`
-        ).join('')
-      : `<div class="history-empty">No snippets saved yet.</div>`);
+        ).join('') + `</div>`
+      : `<div class="history-empty">No snippets saved yet.</div>`;
+  } else if (typeof SqlTemplates === 'undefined') {
+    body = `<div class="history-empty">Templates failed to load. Reload the page.</div>`;
+  } else {
+    // Picker entries are the current database's tables and views, as rendered now;
+    // option values index this list, so a refresh meanwhile cannot shift them.
+    const db = state[side]?.db;
+    const choices = db ? [
+      ...(state[side].tables || []).map(t => ({ kind: 'table', schema: t.schema, name: t.name })),
+      ...(state[side].views || []).map(v => ({ kind: 'view', schema: v.schema, name: v.name })),
+    ] : [];
+    const pick = _tplTable[side];
+    const at = pick ? choices.findIndex(c => c.kind === pick.kind && c.schema === pick.schema && c.name === pick.name) : -1;
+    if (at < 0) _tplTable[side] = null;
+    _tplChoices[side] = choices;
+    const options = (kind, label) => {
+      const html = choices.map((c, i) => c.kind === kind ? `<option value="${i}"${i === at ? ' selected' : ''}>${esc(c.schema)}.${esc(c.name)}</option>` : '').join('');
+      return html ? `<optgroup label="${label}">${html}</optgroup>` : '';
+    };
+    const groups = SqlTemplates.CATEGORIES.map((cat, ci) =>
+      `<div class="tpl-group" role="group" aria-labelledby="${side}TplCat${ci}"><div class="tpl-cat" id="${side}TplCat${ci}">${esc(cat)}</div>` +
+      SqlTemplates.TEMPLATES.filter(t => t.category === cat).map(t =>
+        `<button type="button" class="tpl-item" tabindex="-1" onclick="insertTemplate('${side}', '${t.id}')">${Ico.svg(t.icon, 'ico-sm')}<span>${esc(t.label)}</span></button>`
+      ).join('') + `</div>`
+    ).join('');
+    body =
+      `<div class="tpl-picker">` +
+        `<label for="${side}TplTable">Table</label>` +
+        `<select class="tpl-table" id="${side}TplTable" aria-describedby="${side}TplHint" onchange="setTemplateTable('${side}', this.value)">` +
+          `<option value="">No table — use placeholders</option>${options('table', 'Tables')}${options('view', 'Views')}` +
+        `</select>` +
+      `</div>` +
+      `<div class="tpl-hint" id="${side}TplHint" aria-live="polite">${esc(_templateHint(side))}</div>` +
+      `<div class="snippets-list tpl-list">${groups}</div>`;
+  }
+  el.innerHTML = head + `<div class="snip-panel" role="tabpanel" id="${side}SnipPanel" aria-labelledby="${side}SnipTab-${view}">${body}</div>`;
+  // One tab stop for the whole template list; arrow keys move within it.
+  el.querySelector('.tpl-item')?.setAttribute('tabindex', '0');
+  el.onkeydown = (e) => _snippetsKeydown(side, e);
+}
+
+// ── SQL templates (Snippets popover → Templates tab) ──────────────────────────
+// Built-in scripts from sql-templates.js. With a table picked they carry its real
+// names (and a JOIN along its first foreign key); without one every name is a
+// <blank>. Inserted for review at the cursor, never run.
+let _snippetsView = 'templates';   // the tab shown last, for this page session
+const _tplTable = {};              // side → picked { kind, schema, name } | null
+const _tplChoices = {};            // side → picker entries as last rendered
+const _tplBusy = {};
+
+// The sidebar's active table or view, as a picker entry.
+function _activeTemplateTable(side) {
+  const key = activeTableKey[side];
+  if (!key || !state[side]?.db) return null;
+  const t = (state[side].tables || []).find(x => `${x.schema}.${x.name}` === key);
+  if (t) return { kind: 'table', schema: t.schema, name: t.name };
+  const v = (state[side].views || []).find(x => `view:${x.schema}.${x.name}` === key);
+  return v ? { kind: 'view', schema: v.schema, name: v.name } : null;
+}
+function _templateTableNamed(side, schema, name) {
+  if (!state[side]?.db) return null;
+  const has = (list) => (list || []).some(x => x.schema === schema && x.name === name);
+  if (has(state[side].tables)) return { kind: 'table', schema, name };
+  return has(state[side].views) ? { kind: 'view', schema, name } : null;
+}
+
+// Opens the pane's Snippets popover with the Table picker at `pick` (default: the
+// sidebar's active table or view) and focus on the first row.
+function openSnippetsPopover(side, pick) {
+  const el = document.getElementById(side + 'SnippetsPopover');
+  if (!el) return;
+  document.querySelectorAll('.snippets-popover.open').forEach(p => { if (p !== el) p.classList.remove('open'); });
+  _tplTable[side] = pick === undefined ? _activeTemplateTable(side) : pick;
+  renderSnippets(side);
+  el.classList.add('open');
+  _loadTemplateColumns(side);
+  (el.querySelector('.tpl-item, .snippet-name') || el.querySelector('[role="tab"][aria-selected="true"]'))?.focus({ preventScroll: true });
+}
+
+// Table `⋯` → Templates…: the Templates tab with that table picked.
+function openTemplates(side, schema, name) {
+  _snippetsView = 'templates';
+  const pick = schema && name ? _templateTableNamed(side, schema, name) || undefined : undefined;
+  // Deferred: the menu click that got here is still bubbling, and the popover's
+  // outside-click listener would close it again straight away.
+  setTimeout(() => openSnippetsPopover(side, pick), 0);
+}
+
+function setSnippetsView(side, view) {
+  _snippetsView = view === 'mine' ? 'mine' : 'templates';
+  renderSnippets(side);
+  _loadTemplateColumns(side);
+  document.getElementById(`${side}SnipTab-${_snippetsView}`)?.focus();
+}
+
+function setTemplateTable(side, value) {
+  _tplTable[side] = value === '' ? null : (_tplChoices[side] || [])[Number(value)] || null;
+  _loadTemplateColumns(side);
+}
+
+// Arrow keys switch tabs (tab strip) and move between rows (lists); Esc closes.
+function _snippetsKeydown(side, e) {
+  const el = e.currentTarget;
+  if (e.key === 'Escape') {
+    if (!e.defaultPrevented) { e.preventDefault(); el.classList.remove('open'); }
+    editorFor(side)?.focus();
+    return;
+  }
+  if (e.target.closest('[role="tab"]')) {
+    const next = e.key === 'Home' ? 'templates' : e.key === 'End' ? 'mine'
+      : (e.key === 'ArrowLeft' || e.key === 'ArrowRight') ? (_snippetsView === 'mine' ? 'templates' : 'mine') : null;
+    if (next) { e.preventDefault(); setSnippetsView(side, next); }
+    return;
+  }
+  const cls = e.target.classList.contains('tpl-item') ? '.tpl-item' : e.target.classList.contains('snippet-name') ? '.snippet-name' : null;
+  if (!cls || !['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(e.key)) return;
+  e.preventDefault();
+  const rows = [...el.querySelectorAll(cls)];
+  const i = rows.indexOf(e.target);
+  const j = e.key === 'Home' ? 0 : e.key === 'End' ? rows.length - 1 : Math.max(0, Math.min(rows.length - 1, i + (e.key === 'ArrowDown' ? 1 : -1)));
+  if (cls === '.tpl-item') rows.forEach((row, k) => { row.tabIndex = k === j ? 0 : -1; });
+  rows[j].focus();
+}
+
+// The line under the Table picker: what the picked table gives the templates.
+function _templateHint(side, cols) {
+  const pick = _tplTable[side];
+  if (!pick) return 'Blanks like <column> stand in for names. Tab jumps to the next one.';
+  if (cols === undefined) cols = colCache[`${side}:${pick.schema}.${pick.name}`];
+  if (!cols) return 'Loading columns…';
+  if (!cols.length) return 'Columns could not be loaded, so names stay as blanks.';
+  const fk = cols.find(c => c.fk);
+  return `${countNoun(cols.length, 'column')} · ${fk ? `joins ${fk.fk.refSchema}.${fk.fk.refTable}` : 'no foreign key, so joins use blanks'}`;
+}
+// Loads the picked table's columns before a template is clicked, and updates the hint.
+async function _loadTemplateColumns(side) {
+  const pick = _tplTable[side], db = state[side]?.db;
+  const show = (cols) => { const hint = document.getElementById(side + 'TplHint'); if (hint) hint.textContent = _templateHint(side, cols); };
+  show();
+  if (!pick || !db || colCache[`${side}:${pick.schema}.${pick.name}`]) return;
+  const cols = await fetchTableCols(side, db, pick.schema, pick.name);
+  if (_tplTable[side] === pick) show(cols);
+}
+
+// Builds template `id` for the picked table (its columns, plus the table its first
+// foreign key points to) and inserts it at the cursor.
+async function insertTemplate(side, id) {
+  const editor = editorFor(side);
+  const pop = document.getElementById(side + 'SnippetsPopover');
+  if (!editor || typeof SqlTemplates === 'undefined' || _tplBusy[side]) return;
+  const pick = _tplTable[side], db = state[side]?.db, dialect = srvType(side);
+  const tab = getActiveTab(side);
+  // The pane moved to another database or editor tab while columns loaded: drop it quietly.
+  const stale = () => state[side]?.db !== db || getActiveTab(side) !== tab || editorFor(side) !== editor;
+  _tplBusy[side] = true;
+  pop?.setAttribute('aria-busy', 'true');
+  let sql;
+  try {
+    const ctx = { dialect, table: null, related: null };
+    if (pick && db) {
+      const columns = await fetchTableCols(side, db, pick.schema, pick.name);
+      if (stale()) return;
+      if (columns.length) {
+        // The real primary key scopes UPDATE/DELETE/upsert; if it cannot be read the templates warn instead.
+        const pk = pick.kind === 'view' ? [] : await fetchPk(side, pick.schema, pick.name).catch(() => []);
+        if (stale()) return;
+        ctx.table = { schema: pick.schema, name: pick.name, columns, pk };
+        const fkName = SqlTemplates.pickColumns(columns, dialect).fk;
+        const ref = fkName ? columns.find(c => c.name === fkName).fk : null;
+        if (ref) {
+          const relColumns = await fetchTableCols(side, db, ref.refSchema, ref.refTable);
+          if (stale()) return;
+          ctx.related = { schema: ref.refSchema, name: ref.refTable, columns: relColumns, fkColumn: fkName, refColumn: ref.refColumn };
+        }
+      } else {
+        showToast(`Columns of ${pick.schema}.${pick.name} could not be loaded; names stay as blanks.`, 'info');
+      }
+    }
+    sql = SqlTemplates.build(id, ctx);
+    if (stale()) return;
+  } catch (e) {
+    showToast(`Template failed: ${e.message}`, 'error');
+    return;
+  } finally {
+    _tplBusy[side] = false;
+    pop?.removeAttribute('aria-busy');
+  }
+  pop?.classList.remove('open');
+  insertTemplateText(editor, sql);
+}
+
+// Inserts generated SQL on a fresh line at the cursor (after the cursor's line when
+// it has text), marks it so Tab walks only its blanks, and selects the first blank.
+function insertTemplateText(editor, sql) {
+  clearTemplateRange(editor);
+  const cur = editor.getCursor();
+  const lineText = editor.getLine(cur.line);
+  const onBlankLine = !lineText.trim();
+  const lines = sql.replace(/\n$/, '').split('\n');
+  const from = { line: cur.line + (onBlankLine ? 0 : 1), ch: 0 };
+  const to = { line: from.line + lines.length - 1, ch: lines[lines.length - 1].length };
+  editor.operation(() => {
+    if (onBlankLine) editor.replaceRange(sql, { line: cur.line, ch: 0 }, { line: cur.line, ch: lineText.length }, 'template');
+    else editor.replaceRange('\n' + sql, { line: cur.line, ch: lineText.length }, undefined, 'template');
+    editor._tplRange = editor.markText(from, to, { className: 'tpl-range', inclusiveLeft: true, inclusiveRight: false });
+    if (!selectNextPlaceholder(editor, from)) editor.setCursor(to);
+  });
+  editor.focus();
 }
 
 // ════════════════════════════════════════════════════════════════════════════
@@ -10394,7 +10778,7 @@ function renderSavedQueries(){
     `<div class="saved-q-item">`+
       `<span class="saved-q-name" title="${esc(q.sql)}" onclick="loadSavedQuery(${Number(q.id)})">${esc(q.name)}</span>`+
       `<span class="saved-q-meta">${esc(q.engine||'')}</span>`+
-      `<span class="saved-q-del" title="Delete" onclick="deleteSavedQuery(${Number(q.id)})">✕</span>`+
+      `<span class="saved-q-del" title="Delete" onclick="deleteSavedQuery(${Number(q.id)})">${Ico.svg('x', 'ico-sm')}</span>`+
     `</div>`
   ).join('');
 }
@@ -10444,15 +10828,15 @@ function renderQueryLibrary() {
   const side = _librarySide(); const el = document.getElementById('savedQList');
   const title = document.getElementById('queryLibraryTitle'); const subtitle = document.getElementById('queryLibrarySubtitle');
   if (!side || !el) return;
-  if (title) title.textContent = `Query Library — ${srvLabel(side)}`;
+  if (title) setDialogTitle(title, `Query Library — ${srvLabel(side)}`);
   if (subtitle) subtitle.textContent = `${srvLabel(side)}${state[side]?.db ? ' · ' + state[side].db : ''} · active pane`;
   const tabs = [['saved', 'Saved queries'], ['snippets', 'Snippets'], ['history', 'History'], ['closed', 'Recently closed']];
   const nav = `<div class="library-tabs">${tabs.map(([id, label]) => `<button type="button" class="btn btn-secondary btn-sm${queryLibraryView === id ? ' active' : ''}" onclick="_libraryTab('${id}')">${label}</button>`).join('')}</div>`;
   let body = '';
   if (queryLibraryView === 'saved') {
-    body = _getSavedQueries().map(q => `<div class="saved-q-item"><span class="saved-q-name" onclick="librarySaved(${Number(q.id)})">${esc(q.name)}</span><span class="saved-q-meta">${esc(q.engine || '')}${q.database ? ' · ' + esc(q.database) : ''}</span><button type="button" class="saved-q-del" aria-label="Delete saved query" onclick="deleteSavedQuery(${Number(q.id)});renderQueryLibrary()">×</button></div>`).join('') || '<div class="history-empty">No saved queries yet.</div>';
+    body = _getSavedQueries().map(q => `<div class="saved-q-item"><span class="saved-q-name" onclick="librarySaved(${Number(q.id)})">${esc(q.name)}</span><span class="saved-q-meta">${esc(q.engine || '')}${q.database ? ' · ' + esc(q.database) : ''}</span><button type="button" class="saved-q-del" aria-label="Delete saved query" onclick="deleteSavedQuery(${Number(q.id)});renderQueryLibrary()">${Ico.svg('x', 'ico-sm')}</button></div>`).join('') || '<div class="history-empty">No saved queries yet.</div>';
   } else if (queryLibraryView === 'snippets') {
-    body = getSnippets().map(s => `<div class="saved-q-item"><span class="saved-q-name" onclick="librarySnippet(${Number(s.id)})">${esc(s.name)}</span><button type="button" class="saved-q-del" aria-label="Delete snippet" onclick="deleteSnippet(${Number(s.id)});renderQueryLibrary()">×</button></div>`).join('') || '<div class="history-empty">No snippets saved yet.</div>';
+    body = getSnippets().map(s => `<div class="saved-q-item"><span class="saved-q-name" onclick="librarySnippet(${Number(s.id)})">${esc(s.name)}</span><button type="button" class="saved-q-del" aria-label="Delete snippet" onclick="deleteSnippet(${Number(s.id)});renderQueryLibrary()">${Ico.svg('x', 'ico-sm')}</button></div>`).join('') || '<div class="history-empty">No snippets saved yet.</div>';
 
   } else if (queryLibraryView === 'history') {
     body = `<button type="button" class="btn btn-secondary btn-sm" onclick="clearHistory(_librarySide());renderQueryLibrary()">Clear history</button>` + (loadHistory(side).map((h, index) => `<div class="history-item"><span class="saved-q-name" onclick="_libraryInsert(loadHistory(_librarySide())[${index}].query)">${esc(h.query.replace(/\s+/g, ' '))}</span><span class="saved-q-meta">${esc(h.db || '')} · ${fmtHistoryTime(h.ts)}</span></div>`).join('') || '<div class="history-empty">No query history yet.</div>');
@@ -10497,7 +10881,7 @@ async function previewWorkspaceImport(file) {
     const checked = SQLConnectUX.validateWorkspacePayload(JSON.parse(await file.text()));
     if (!checked.ok) throw new Error(checked.error);
     pendingWorkspacePayload = checked.value;
-    const rows = Object.entries(checked.value.data).map(([category, value]) => `<label><input type="checkbox" name="workspaceCategory" value="${category}" checked> ${category} (${workspaceCategorySummary(value)})</label>`).join('');
+    const rows = Object.entries(checked.value.data).map(([category, value]) => `<label><input type="checkbox" name="workspaceCategory" value="${escAttr(category)}" checked> ${esc(category)} (${esc(workspaceCategorySummary(value))})</label>`).join('');
     document.getElementById('workspaceImportMeta').textContent = `Version ${checked.value.version}${checked.value.exportedAt ? ' · exported ' + checked.value.exportedAt : ''}`;
     document.getElementById('workspaceImportCategories').innerHTML = rows;
     openAppDialog('workspaceImportDialog');
@@ -10513,7 +10897,7 @@ function restoreWorkspaceBackup() {
     if (!checked.ok) throw new Error(checked.error);
     pendingWorkspacePayload = checked.value;
     document.getElementById('workspaceImportMeta').textContent = 'Pre-import backup · select categories to restore';
-    document.getElementById('workspaceImportCategories').innerHTML = Object.entries(checked.value.data).map(([category, value]) => `<label><input type="checkbox" name="workspaceCategory" value="${category}" checked> ${category} (${workspaceCategorySummary(value)})</label>`).join('');
+    document.getElementById('workspaceImportCategories').innerHTML = Object.entries(checked.value.data).map(([category, value]) => `<label><input type="checkbox" name="workspaceCategory" value="${escAttr(category)}" checked> ${esc(category)} (${esc(workspaceCategorySummary(value))})</label>`).join('');
     if (error) error.textContent = '';
     openAppDialog('workspaceImportDialog');
   } catch (e) { if (error) error.textContent = e.message; openAppDialog('workspaceImportDialog'); }
@@ -10555,7 +10939,7 @@ function applyWorkspaceImport(categories) {
 
 <div id="shortcutsModal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="shortcutsModalTitle" tabindex="-1" style="display:none" onclick="if(event.target===this)closeShortcutsHelp()">
   <div class="modal" style="width:480px">
-    <div class="modal-header"><h3 id="shortcutsModalTitle">Keyboard Shortcuts</h3><button class="btn btn-secondary btn-sm" aria-label="Close keyboard shortcuts" onclick="closeShortcutsHelp()">✕</button></div>
+    <div class="modal-header"><h3 id="shortcutsModalTitle"><svg class="ico ico-lg" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-keyboard"/></svg>Keyboard Shortcuts</h3><button class="btn btn-secondary btn-sm" aria-label="Close keyboard shortcuts" onclick="closeShortcutsHelp()"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-x"/></svg></button></div>
     <div style="padding:8px 14px 16px">
       <table class="shortcut-table"><tbody>
         <tr><td><kbd>Ctrl</kbd>+<kbd>Enter</kbd> / <kbd>F5</kbd></td><td>Run the statement under the cursor (or selection)</td></tr>
@@ -10563,8 +10947,8 @@ function applyWorkspaceImport(categories) {
         <tr><td><kbd>Ctrl</kbd>+<kbd>/</kbd></td><td>Toggle line comment</td></tr>
         <tr><td><kbd>Shift</kbd>+<kbd>Ctrl</kbd>+<kbd>F</kbd></td><td>Format SQL</td></tr>
         <tr><td><kbd>Shift</kbd>+<kbd>Ctrl</kbd>+<kbd>E</kbd></td><td>Expand <code>SELECT *</code> to column list</td></tr>
-        <tr><td>🔎 Explain</td><td>Estimated plan (SQL Server) / <code>EXPLAIN</code> (PostgreSQL)</td></tr>
-        <tr><td>📊 Chart</td><td>Chart the current result set</td></tr>
+        <tr><td><svg class="ico ico-sm" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-list-tree"/></svg>Explain</td><td>Estimated plan (SQL Server) / <code>EXPLAIN</code> (PostgreSQL)</td></tr>
+        <tr><td><svg class="ico ico-sm" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-chart-column"/></svg>Chart</td><td>Chart the current result set</td></tr>
         <tr><td><kbd>?</kbd></td><td>Show this shortcuts panel</td></tr>
       </tbody></table>
     </div>
@@ -10573,9 +10957,9 @@ function applyWorkspaceImport(categories) {
 
 <div id="savedQModal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="queryLibraryTitle" tabindex="-1" style="display:none" onclick="if(event.target===this)closeSavedQueries()">
   <div class="modal" style="width:540px;max-height:80vh;display:flex;flex-direction:column">
-<div class="modal-header"><div><h3 id="queryLibraryTitle">Query Library</h3><div id="queryLibrarySubtitle" style="font-size:11px;color:var(--text-muted)"></div></div><button class="btn btn-secondary btn-sm" aria-label="Close query library" onclick="closeSavedQueries()">✕</button></div>
+<div class="modal-header"><div><h3 id="queryLibraryTitle"><svg class="ico ico-lg" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-library-big"/></svg>Query Library</h3><div id="queryLibrarySubtitle" style="font-size:11px;color:var(--text-muted)"></div></div><button class="btn btn-secondary btn-sm" aria-label="Close query library" onclick="closeSavedQueries()"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-x"/></svg></button></div>
     <div style="padding:10px 14px 4px;display:flex;gap:8px;align-items:center">
-      <button class="btn btn-primary btn-sm" onclick="saveCurrentQuery()">＋ Save current query</button>
+      <button class="btn btn-primary btn-sm" onclick="saveCurrentQuery()"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-plus"/></svg>Save current query</button>
       <button class="btn btn-secondary btn-sm" onclick="addSnippet(_librarySide())">Save snippet</button>
       <span style="font-size:11px;color:var(--text-muted)">Named queries stored in this browser.</span>
     </div>
@@ -10585,7 +10969,7 @@ function applyWorkspaceImport(categories) {
 
 <div id="workspaceImportDialog" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="workspaceImportTitle" tabindex="-1" style="display:none" onclick="if(event.target===this)closeWorkspaceImport()">
   <div class="modal" style="width:540px;max-height:80vh;display:flex;flex-direction:column">
-    <div class="modal-header"><h3 id="workspaceImportTitle">Import workspace</h3><button class="btn btn-secondary btn-sm" aria-label="Close workspace import" onclick="closeWorkspaceImport()">✕</button></div>
+    <div class="modal-header"><h3 id="workspaceImportTitle"><svg class="ico ico-lg" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-file-down"/></svg>Import workspace</h3><button class="btn btn-secondary btn-sm" aria-label="Close workspace import" onclick="closeWorkspaceImport()"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-x"/></svg></button></div>
     <div style="padding:10px 14px;overflow:auto"><div id="workspaceImportMeta"></div><p style="font-size:12px;color:var(--text-muted);margin:8px 0">Passwords are excluded from workspace files. New profiles need credentials on first connect; matching saved profile passwords are kept.</p><div id="workspaceImportError" role="alert"></div><div id="workspaceImportCategories"></div></div>
     <div style="display:flex;justify-content:flex-end;gap:8px;padding:10px 14px"><button class="btn btn-secondary btn-sm" onclick="closeWorkspaceImport()">Cancel</button><button class="btn btn-primary btn-sm" onclick="applyWorkspaceImport()">Import selected</button></div>
   </div>
@@ -10594,11 +10978,11 @@ function applyWorkspaceImport(categories) {
 <div id="chartModal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="chartModalTitle" tabindex="-1" style="display:none" onclick="if(event.target===this)closeChart()">
   <div class="modal" style="width:82vw;max-width:920px;height:72vh;display:flex;flex-direction:column">
     <div class="modal-header" style="gap:10px;flex-wrap:wrap">
-      <h3 id="chartModalTitle" style="margin-right:auto">Chart</h3>
+      <h3 id="chartModalTitle" style="margin-right:auto"><svg class="ico ico-lg" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-chart-column"/></svg>Chart</h3>
       <label style="font-size:11px">Type <select id="chartTypeSel" class="pg-db-select" onchange="renderChart()"><option value="bar">Bar</option><option value="line">Line</option><option value="pie">Pie</option></select></label>
       <label style="font-size:11px">Label <select id="chartLabelSel" class="pg-db-select" onchange="renderChart()"></select></label>
       <label style="font-size:11px">Value <select id="chartValueSel" class="pg-db-select" onchange="renderChart()"></select></label>
-      <button class="btn btn-secondary btn-sm" aria-label="Close chart" onclick="closeChart()">✕</button>
+      <button class="btn btn-secondary btn-sm" aria-label="Close chart" onclick="closeChart()"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-x"/></svg></button>
     </div>
     <div id="chartCanvasWrap"><canvas id="chartCanvas"></canvas></div>
   </div>
