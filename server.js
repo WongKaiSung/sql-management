@@ -1708,7 +1708,7 @@ app.post('/api/pg2/connect-default', async (req, res) => {
   catch (e) { res.status(500).json({ error: e.message }); }
 });
 
-app.get('/api/version', (req, res) => res.json({ version: pkg.version, build: '2026-06-23', features: ['conn-registry','default-profile','slot-aware-switch','toast-fix','no-api-cache'] }));
+app.get('/api/version', (req, res) => res.json({ version: pkg.version, build: '2026-12-02', features: ['conn-registry','default-profile','slot-aware-switch','toast-fix','no-api-cache'] }));
 
 // ════════════════════════════════════════════════════════════════════════════
 // Generic connection registry — UNLIMITED live connections, keyed by an opaque
