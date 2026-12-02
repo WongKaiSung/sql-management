@@ -51,7 +51,7 @@ docker save -o $tarFile $tag
 if ($LASTEXITCODE -ne 0) { throw "docker save failed" }
 
 # Compose file with the exact tag baked in — nothing to set on the server.
-$composeTemplate = Get-Content (Join-Path $PSScriptRoot 'docker-compose.image.yml') -Raw
+$composeTemplate = Get-Content (Join-Path $PSScriptRoot 'docker-compose.image.yml') -Raw -Encoding UTF8
 $composeOut = $composeTemplate -replace 'image:\s*dualsql:\S+', "image: $tag"
 Set-Content -Path (Join-Path $dist 'docker-compose.yml') -Value $composeOut -Encoding UTF8
 
@@ -68,7 +68,7 @@ Deploy $tag  (built $stamp)
 
      open http://<server>:3000/build.txt   ->  must say: $tagVer
 
-If build.txt shows an older stamp, the container didn't recreate — run:
+If build.txt shows an older stamp, the container didn't recreate. Run:
      docker compose down; docker compose up -d
 "@
 

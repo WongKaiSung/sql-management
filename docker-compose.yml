@@ -10,7 +10,12 @@ services:
       # Bind inside the container (leave as-is; the published port above is what you hit).
       HOST: 0.0.0.0
       PORT: 3000
-      QUERY_TIMEOUT_MS: 60000
+      # Timeouts and limits from .env; left unset, the server default applies.
+      QUERY_TIMEOUT_MS: ${QUERY_TIMEOUT_MS:-60000}
+      AUDIT_QUERY_MAX: ${AUDIT_QUERY_MAX:-}
+      SESSION_TTL_MS: ${SESSION_TTL_MS:-}
+      TX_IDLE_TIMEOUT_MS: ${TX_IDLE_TIMEOUT_MS:-}
+      MAINTENANCE_TIMEOUT_MS: ${MAINTENANCE_TIMEOUT_MS:-}
       # DNS server serving your internal reverse (PTR) zone — see .env.example.
       RDNS_SERVERS: ${RDNS_SERVERS:-}
 
@@ -20,14 +25,14 @@ services:
       MSSQL_PASSWORD: ${MSSQL_PASSWORD:-}
       MSSQL_TRUST_SERVER_CERT: ${MSSQL_TRUST_SERVER_CERT:-true}
       MSSQL_ENCRYPT: ${MSSQL_ENCRYPT:-false}
-      # MSSQL_DEFAULT_DB:
+      MSSQL_DEFAULT_DB: ${MSSQL_DEFAULT_DB:-}
 
       # ── PostgreSQL default profile ──
       PG_HOST: ${PG_HOST:-host.docker.internal}
       PG_PORT: ${PG_PORT:-5432}
       PG_USER: ${PG_USER:-postgres}
       PG_PASSWORD: ${PG_PASSWORD:-}
-      # PG_DEFAULT_DB:
+      PG_DEFAULT_DB: ${PG_DEFAULT_DB:-}
     volumes:
       - ./logs:/app/logs       # persist the per-query audit log on the host
     # host.docker.internal lets the container reach databases running on the host.
