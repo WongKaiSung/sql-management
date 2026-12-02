@@ -73,7 +73,7 @@ Each panel has a sidebar (table browser) and a main query area with tabs.
 
 ## Key Behaviors to Know
 
-- Clicking a table always generates a fresh `SELECT TOP 1000` (SQL Server) or `LIMIT 1000` (PostgreSQL) in the editor and executes it immediately. Appends `ORDER BY <id> DESC` if a column named `id` (case-insensitive) exists in the cached schema.
+- Clicking a table selects it and loads its columns (`insertTableQuery`). Double-clicking (`dblClickTableQuery`, views: `dblClickViewQuery`) inserts `SELECT TOP 1000` (SQL Server) or `LIMIT 1000` (PostgreSQL) into the editor without running it, with `ORDER BY <id> DESC` when a column named `id` (case-insensitive) exists.
 - **Run Both** (Split View mode) executes both panels and enables the comparison panel. Comparison can match rows positionally or by key column value; differences highlighted in red.
 - Read-only profiles render with the `lock` icon and yellow border; the panel spine (left edge of the header and target line) is amber for read-only and hazard-striped red for production, which also turns Run red.
 - Server binds to `127.0.0.1` by default (no auth on the API). Set `HOST=0.0.0.0` only on a trusted network.

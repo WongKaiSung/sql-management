@@ -12,8 +12,10 @@ SQL Management is a self-hosted browser interface for working with Microsoft SQL
 - SQL Server, PostgreSQL, and split-view workspaces.
 - Multiple connection panes with saved browser profiles and per-profile read-only mode.
 - Server-enforced read-only profiles for query execution.
-- Schema browsing for tables, views, columns, procedures, and PostgreSQL functions.
+- Schema browsing for tables, views, columns, procedures, and PostgreSQL functions, with a sidebar refresh that picks up newly created objects.
 - Query tabs, per-database auto-save, history, snippets, and saved-query tools.
+- Script templates (Snippets → Templates, or a table's `⋯` → Templates…): 23 ready-made scripts — joins, GROUP BY, CTEs, window functions, upserts, transactions — in the right SQL Server or PostgreSQL dialect, filled in with the chosen table's real columns, primary key and foreign-key join. Templates are inserted for review, never run.
+- PostgreSQL manual transactions: run `BEGIN`, then statements, then `COMMIT` or `ROLLBACK` as separate runs in one tab, with a Commit/Rollback bar and automatic rollback when the tab sits idle or closes.
 - Quote- and comment-aware multi-statement batches with per-statement results.
 - Side-by-side result comparison, including positional and key-column matching.
 - Result filtering, column statistics, resizable columns, and row counts.
@@ -54,6 +56,11 @@ SQL Management reads `.env` directly at startup. The file is ignored by Git. The
 | `PORT` | `3000` | HTTP port. |
 | `QUERY_TIMEOUT_MS` | `60000` | Hard query timeout in milliseconds. |
 | `AUDIT_QUERY_MAX` | `4000` | Maximum query-text characters written to each audit entry. |
+| `SESSION_TTL_MS` | `28800000` (8 h) | How long an idle browser session keeps its pooled connections. |
+| `TX_IDLE_TIMEOUT_MS` | `900000` (15 min) | An open PostgreSQL transaction held for an editor tab is rolled back after this long idle. |
+| `MAINTENANCE_TIMEOUT_MS` | `1800000` (30 min) | Statement timeout for admin maintenance (VACUUM, ANALYZE, REINDEX, index rebuilds). |
+| `PG_DUMP_PATH` | auto | `pg_dump` used for PostgreSQL Admin backups. Default: the newest PostgreSQL install on Windows, else `pg_dump` on `PATH`. |
+| `RDNS_SERVERS` | empty | Comma-separated DNS servers for naming client IPs in the sessions views. Leave unset on Windows; see `.env.example` for containers. |
 | `MSSQL_SERVER` | `localhost` | Initial SQL Server host or instance. |
 | `MSSQL_USER` | `sa` | Initial SQL Server username. |
 | `MSSQL_PASSWORD` | empty | Initial SQL Server password. |
@@ -70,9 +77,9 @@ Startup values are defaults for this single server process. Connection settings 
 
 ## Query behavior
 
-- Clicking a table generates and immediately runs a limited `SELECT` for the pane's database engine.
+- Clicking a table selects it and loads its columns; double-clicking inserts a limited `SELECT` (`TOP 1000` or `LIMIT 1000`, newest `id` first when the table has one) into the editor without running it.
 - SQL Server batches execute each parsed statement independently. Use an explicit transaction inside one statement when atomicity is required.
-- PostgreSQL batches run in a server-managed transaction and roll back on a mid-batch error.
+- PostgreSQL batches run in a server-managed transaction and roll back on a mid-batch error. A run that leaves a transaction open (`BEGIN` without `COMMIT`) keeps it for that editor tab until you commit or roll back.
 - Read-only profiles reject non-`SELECT` statements on the server.
 - Destructive-query prompts in the browser are advisory and can be bypassed by direct API calls.
 - The timeout applies to both database engines. Running queries can also be cancelled from the UI.
@@ -107,8 +114,8 @@ The test suite uses Node's built-in test runner. `npm run check` validates the s
 - [Docker hosting guide](deploy/DOCKER-HOSTING-GUIDE.md)
 - [IIS hosting guide](deploy/IIS-HOSTING-GUIDE.md)
 
-Because connection state is process-global, run a separate instance for each trusted operator or isolated environment.
+Each browser gets its own connections, but everyone who can reach the server shares its `.env` credentials and there is no login. Run a separate instance for each isolated environment and keep it on a trusted network.
 
 ## License
 
-SQL Management is available under the [MIT License](LICENSE).
+SQL Management is available under the [MIT License](LICENSE). Icons are from [Lucide](https://lucide.dev) under the ISC License; see [LICENSES/lucide.txt](LICENSES/lucide.txt).
