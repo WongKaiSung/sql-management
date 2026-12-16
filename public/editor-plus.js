@@ -133,5 +133,139 @@
     return null;
   }
 
-  return { STORAGE_KEY, DEFAULTS, buildSearchRegExp, findMatches, expandReplacement, parseGotoLine, sqlFoldRange };
+  // ---- Settings --------------------------------------------------------
+
+  function getSettings() {
+    let stored = null;
+    try { stored = JSON.parse(localStorage.getItem(STORAGE_KEY)); } catch (e) { stored = null; }
+    if (!stored || typeof stored !== 'object' || Array.isArray(stored)) return { ...DEFAULTS };
+    return { ...DEFAULTS, ...stored };
+  }
+
+  function setSettings(partial) {
+    const next = { ...getSettings(), ...(partial || {}) };
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(next)); } catch (e) { /* storage unavailable */ }
+    editors().forEach((cm) => apply(cm, next));
+    return next;
+  }
+
+  // ---- Attach / apply --------------------------------------------------
+
+  const attached = new Set();
+
+  function injectStyles() {
+    if (document.getElementById('editor-plus-styles')) return;
+    const st = document.createElement('style');
+    st.id = 'editor-plus-styles';
+    st.textContent = [
+      '.cm-matchhighlight{background:var(--blue-dim);border-radius:2px}',
+      '.cm-ep-space,.cm-ep-tab{position:relative}',
+      '.cm-ep-space::before,.cm-ep-tab::before{position:absolute;left:0;top:0;color:var(--text-muted);opacity:.55;pointer-events:none}',
+      '.cm-ep-space::before{content:"\\00b7";width:100%;text-align:center}',
+      '.cm-ep-tab::before{content:"\\2192"}',
+      '.CodeMirror-foldgutter{width:14px}',
+      '.CodeMirror-foldgutter-open,.CodeMirror-foldgutter-folded{color:var(--text-muted);cursor:pointer}',
+      '.CodeMirror-foldgutter-open:hover,.CodeMirror-foldgutter-folded:hover{color:var(--text)}',
+      '.CodeMirror-foldmarker{color:var(--text-muted);background:var(--surface);border:1px solid var(--border);border-radius:3px;padding:0 4px;margin:0 2px;font-family:inherit;text-shadow:none;cursor:pointer}',
+    ].join('\n');
+    document.head.appendChild(st);
+  }
+
+  function makeRangeFinder() {
+    const sqlFold = (cm, start) => {
+      const tok = cm.getTokenAt(CodeMirror.Pos(start.line, (cm.getLine(start.line).match(/^\s*/)[0].length) + 1));
+      const trimmed = cm.getLine(start.line).trim();
+      const startInComment = tok.type === 'comment' && !trimmed.startsWith('--') && !trimmed.startsWith('/*');
+      const r = sqlFoldRange((i) => cm.getLine(i), cm.lineCount(), start.line, startInComment);
+      return r ? { from: CodeMirror.Pos(r.from.line, r.from.ch), to: CodeMirror.Pos(r.to.line, r.to.ch) } : null;
+    };
+    return CodeMirror.fold.combine(CodeMirror.fold['brace-paren'] || CodeMirror.fold.brace, CodeMirror.fold.comment, sqlFold);
+  }
+
+  const wsOverlay = {
+    token(stream) {
+      const c = stream.next();
+      if (c === ' ') return 'ep-space';
+      if (c === '\t') return 'ep-tab';
+      return null;
+    },
+  };
+
+  function editors() {
+    return [...attached].filter((cm) => cm.getWrapperElement().isConnected);
+  }
+
+  function attach(cm) {
+    if (cm.state.ep) return;
+    injectStyles();
+    cm.state.ep = {
+      keyMap: { 'Alt-Z': () => { setSettings({ wrap: !getSettings().wrap }); } },
+      origGutters: cm.getOption('gutters'),
+      wsOverlay,
+      wsOn: false,
+      keyOn: false,
+      find: null,
+    };
+    attached.add(cm);
+    apply(cm, getSettings());
+  }
+
+  function clearExtras(cm) {
+    const ep = cm.state.ep;
+    if (CodeMirror.optionHandlers.highlightSelectionMatches) cm.setOption('highlightSelectionMatches', false);
+    if (cm.getOption('foldGutter')) {
+      CodeMirror.commands.unfoldAll && CodeMirror.commands.unfoldAll(cm);
+      cm.setOption('foldGutter', false);
+    }
+    if (cm.getOption('gutters') !== ep.origGutters) cm.setOption('gutters', ep.origGutters);
+    cm.setOption('lineWrapping', false);
+    if (ep.wsOn) { cm.removeOverlay(ep.wsOverlay); ep.wsOn = false; }
+    if (ep.keyOn) { cm.removeKeyMap(ep.keyMap); ep.keyOn = false; }
+    if (ep.find && ep.find.close) ep.find.close();
+  }
+
+  function apply(cm, s) {
+    const ep = cm.state.ep;
+    if (!ep) return;
+    if (!s.enabled) { clearExtras(cm); return; }
+
+    if (CodeMirror.optionHandlers.highlightSelectionMatches) {
+      cm.setOption('highlightSelectionMatches', s.highlight
+        ? { minChars: 2, wordsOnly: true, showToken: false, annotateScrollbar: false } : false);
+    }
+
+    if (s.fold && CodeMirror.fold && CodeMirror.optionHandlers.foldGutter) {
+      const rangeFinder = makeRangeFinder();
+      cm.setOption('gutters', [...ep.origGutters, 'CodeMirror-foldgutter']);
+      cm.setOption('foldOptions', { rangeFinder, widget: '…' });
+      cm.setOption('foldGutter', { rangeFinder });
+    } else if (cm.getOption('foldGutter')) {
+      if (CodeMirror.commands.unfoldAll) CodeMirror.commands.unfoldAll(cm);
+      cm.setOption('foldGutter', false);
+      cm.setOption('gutters', ep.origGutters);
+    }
+
+    cm.setOption('lineWrapping', !!s.wrap);
+
+    if (s.whitespace && !ep.wsOn) { cm.addOverlay(ep.wsOverlay); ep.wsOn = true; }
+    else if (!s.whitespace && ep.wsOn) { cm.removeOverlay(ep.wsOverlay); ep.wsOn = false; }
+
+    if (!ep.keyOn) { cm.addKeyMap(ep.keyMap, true); ep.keyOn = true; }
+  }
+
+  function detach(cm) {
+    if (!cm.state.ep) return;
+    clearExtras(cm);
+    attached.delete(cm);
+    cm.state.ep = null;
+  }
+
+  if (typeof window !== 'undefined' && typeof CodeMirror === 'function') {
+    CodeMirror.defineInitHook((cm) => {
+      if (cm.getWrapperElement().closest('.cm-editor-wrap')) attach(cm);
+    });
+  }
+
+  return { STORAGE_KEY, DEFAULTS, buildSearchRegExp, findMatches, expandReplacement, parseGotoLine, sqlFoldRange,
+    getSettings, setSettings, attach, detach, editors };
 }));

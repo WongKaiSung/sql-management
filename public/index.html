@@ -7,6 +7,7 @@
 <link rel="stylesheet" href="/vendor/codemirror/lib/codemirror.min.css">
 <link rel="stylesheet" href="/vendor/codemirror/theme/dracula.min.css">
 <link rel="stylesheet" href="/vendor/codemirror/theme/eclipse.min.css">
+<link rel="stylesheet" href="/vendor/codemirror/addon/fold/foldgutter.css">
 <style>
   *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
@@ -2943,12 +2944,19 @@ button.snippet-del { background: none; border: 0; }
 <script src="/vendor/codemirror/addon/edit/matchbrackets.min.js"></script>
 <script src="/vendor/codemirror/addon/display/placeholder.min.js"></script>
 <script src="/vendor/codemirror/addon/comment/comment.min.js"></script>
+<script src="/vendor/codemirror/addon/fold/foldcode.js"></script>
+<script src="/vendor/codemirror/addon/fold/foldgutter.js"></script>
+<script src="/vendor/codemirror/addon/fold/brace-fold.js"></script>
+<script src="/vendor/codemirror/addon/fold/comment-fold.js"></script>
+<script src="/vendor/codemirror/addon/search/match-highlighter.js"></script>
+<script src="/vendor/codemirror/addon/scroll/annotatescrollbar.js"></script>
 <script src="/vendor/sql-formatter/dist/sql-formatter.min.js"></script>
 <script src="/ux-helpers.js"></script>
 <script src="/sql-templates.js"></script>
 <script src="/pg-admin-ui.js"></script>
 <script src="/mssql-admin-ui.js"></script>
 <script src="/pg-tx-ui.js"></script>
+<script src="/editor-plus.js"></script>
 <script>
 const RUN_BTN_HTML = '<svg class="ico ico-fill" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-play"/></svg><span>Run</span><kbd>Ctrl&nbsp;&crarr;</kbd>';
 const EMPTY_RESULTS_HTML = '<div class="empty-state"><svg class="ico empty-ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-table"/></svg><strong>No results yet</strong><span>Press <kbd>Ctrl</kbd> <kbd>Enter</kbd> to run the query above, or pick a table on the left to preview its rows.</span></div>';

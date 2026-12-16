@@ -1638,3 +1638,30 @@ test('P7: database pickers, their error path and workspace import labels escape 
 test('P8: _quoteIdent is defined once', () => {
   assert.equal(count(readHtml(), /function _quoteIdent\(/g), 1);
 });
+
+test('index.html loads the editor extras after CodeMirror and before the app script', () => {
+  const html = readHtml();
+  const head = html.slice(0, html.indexOf('</head>'));
+  assert.match(head, /<link[^>]+addon\/fold\/foldgutter\.css/);
+  const tags = ['addon/comment/comment.min.js', 'addon/fold/foldcode.js', 'addon/fold/foldgutter.js', 'addon/fold/brace-fold.js',
+    'addon/fold/comment-fold.js', 'addon/search/match-highlighter.js', 'addon/scroll/annotatescrollbar.js', '/editor-plus.js'];
+  let prev = html.indexOf('/vendor/codemirror/lib/codemirror.min.js');
+  assert.ok(prev > 0);
+  for (const t of tags) {
+    const i = html.indexOf(`src="${t.startsWith('/') ? '' : '/vendor/codemirror/'}${t}"`);
+    assert.ok(i > prev, `${t} should load after the previous tag`);
+    prev = i;
+  }
+  const pgTx = html.indexOf('src="/pg-tx-ui.js"');
+  assert.ok(pgTx > 0 && pgTx < prev, 'editor-plus.js after pg-tx-ui.js');
+  const inline = html.indexOf('<script>', prev);
+  assert.ok(inline > prev && !html.slice(prev, inline).includes('<script src'), 'editor-plus.js is the last external script before the app script');
+});
+
+test('existing editor keys are unchanged', () => {
+  const html = readHtml();
+  const common = html.slice(html.indexOf('const commonKeys = {'), html.indexOf('const commonKeys = {') + 1500);
+  for (const k of ["'Tab':", "'Ctrl-Space':", "'Esc':", "'Ctrl-/':"]) assert.ok(common.includes(k), k);
+  const init = html.slice(html.indexOf('function initEditors()'), html.indexOf('function initEditors()') + 4000);
+  for (const k of ["'Ctrl-Enter'", "'Shift-Ctrl-F'", "'Shift-Ctrl-E'"]) assert.equal(count(init, new RegExp(k, 'g')) >= 2, true, k);
+});
