@@ -1638,3 +1638,78 @@ test('P7: database pickers, their error path and workspace import labels escape 
 test('P8: _quoteIdent is defined once', () => {
   assert.equal(count(readHtml(), /function _quoteIdent\(/g), 1);
 });
+
+test('index.html loads the editor extras after CodeMirror and before the app script', () => {
+  const html = readHtml();
+  const head = html.slice(0, html.indexOf('</head>'));
+  assert.match(head, /<link[^>]+addon\/fold\/foldgutter\.css/);
+  const tags = ['addon/comment/comment.min.js', 'addon/fold/foldcode.js', 'addon/fold/foldgutter.js', 'addon/fold/brace-fold.js',
+    'addon/fold/comment-fold.js', 'addon/search/match-highlighter.js', '/editor-plus.js'];
+  let prev = html.indexOf('/vendor/codemirror/lib/codemirror.min.js');
+  assert.ok(prev > 0);
+  for (const t of tags) {
+    const i = html.indexOf(`src="${t.startsWith('/') ? '' : '/vendor/codemirror/'}${t}"`);
+    assert.ok(i > prev, `${t} should load after the previous tag`);
+    prev = i;
+  }
+  assert.ok(!html.includes('annotatescrollbar.js'), 'the find bar draws its own match ticks; annotatescrollbar is not loaded');
+  const pgTx = html.indexOf('src="/pg-tx-ui.js"');
+  assert.ok(pgTx > 0 && pgTx < prev, 'editor-plus.js after pg-tx-ui.js');
+  const inline = html.indexOf('<script>', prev);
+  assert.ok(inline > prev && !html.slice(prev, inline).includes('<script src'), 'editor-plus.js is the last external script before the app script');
+});
+
+test('existing editor keys are unchanged', () => {
+  const html = readHtml();
+  const common = html.slice(html.indexOf('const commonKeys = {'), html.indexOf('const commonKeys = {') + 1500);
+  for (const k of ["'Tab':", "'Ctrl-Space':", "'Esc':", "'Ctrl-/':"]) assert.ok(common.includes(k), k);
+  const init = html.slice(html.indexOf('function initEditors()'), html.indexOf('function initEditors()') + 4000);
+  for (const k of ["'Ctrl-Enter'", "'Shift-Ctrl-F'", "'Shift-Ctrl-E'"]) assert.equal(count(init, new RegExp(k, 'g')) >= 2, true, k);
+});
+
+test('full-window editor Esc leaves an open find bar to the editor extras', () => {
+  const html = readHtml();
+  const start = html.indexOf("if (e.key !== 'Escape' || !_editorFs || _resultsFs) return;");
+  assert.ok(start > 0, 'full-window editor Esc handler');
+  const body = html.slice(start, html.indexOf('}, true);', start));
+  const check = body.indexOf('if (window.EditorPlus && EditorPlus.isFindOpenIn(area)) return;');
+  assert.ok(check > 0, 'the handler asks EditorPlus whether a find bar is open');
+  assert.ok(check < body.indexOf('closeEditorFullscreen();'), 'before leaving full window');
+});
+
+test('editor change handlers do not open autocomplete for find-bar replacements', () => {
+  const html = readHtml();
+  for (const head of ["msEditor.on('change', (cm, change) => {", "pgEditor.on('change', (cm, change) => {", "ed.on('change', (cm, change) => {"]) {
+    const at = html.indexOf(head);
+    assert.ok(at > 0, head);
+    const body = html.slice(at, html.indexOf('\n  });', at));
+    assert.match(body, /if \(change\.origin !== '\+ep-replace'\) AC\.trigger\(/, head);
+    assert.equal(count(body, /AC\.trigger\(/g), 1, head);
+    assert.match(body, /scheduleAutoSave\(/, `${head} still autosaves`);
+  }
+});
+
+test('Editor options: Tools menu item, dialog with six settings, shortcut rows', () => {
+  const html = readHtml();
+  assert.match(html, /<button type="button" role="menuitem" onclick="window\.EditorPlus && EditorPlus\.openOptions\(\)"><svg[^>]*><use href="#i-sliders-horizontal"\/><\/svg>Editor options…<\/button>/);
+  assert.match(html, /id="editorOptionsModal"[^>]*role="dialog"[^>]*aria-modal="true"[^>]*aria-labelledby="editorOptionsTitle"/);
+  assert.match(html, /<h3 id="editorOptionsTitle"[^>]*><svg class="ico ico-lg" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-sliders-horizontal"\/>/);
+  const labels = {
+    enabled: 'Notepad++ extras (master switch)',
+    find: 'Find / Replace (Ctrl+F, Ctrl+H, F3, Ctrl+G)',
+    highlight: 'Highlight matches of the selected word',
+    fold: 'Code folding',
+    wrap: 'Word wrap (Alt+Z)',
+    whitespace: 'Show whitespace',
+  };
+  for (const [key, text] of Object.entries(labels)) {
+    const re = new RegExp(`<label[^>]*><input type="checkbox" data-ep-setting="${key}"[^>]*>\\s*${text.replace(/[()+/]/g, '\\$&')}</label>`);
+    assert.match(html, re, key);
+  }
+  assert.match(html, /Off = the editor works exactly as before\./);
+  const table = html.match(/id="shortcutsModal"[\s\S]*?<\/table>/)[0];
+  for (const keys of [['Ctrl', 'F'], ['Ctrl', 'H'], ['F3'], ['Ctrl', 'G'], ['Alt', 'Z']]) {
+    const re = new RegExp(keys.map((k) => `<kbd>${k}</kbd>`).join('\\+'));
+    assert.match(table, re, keys.join('+'));
+  }
+});
