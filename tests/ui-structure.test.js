@@ -1644,7 +1644,7 @@ test('index.html loads the editor extras after CodeMirror and before the app scr
   const head = html.slice(0, html.indexOf('</head>'));
   assert.match(head, /<link[^>]+addon\/fold\/foldgutter\.css/);
   const tags = ['addon/comment/comment.min.js', 'addon/fold/foldcode.js', 'addon/fold/foldgutter.js', 'addon/fold/brace-fold.js',
-    'addon/fold/comment-fold.js', 'addon/search/match-highlighter.js', 'addon/scroll/annotatescrollbar.js', '/editor-plus.js'];
+    'addon/fold/comment-fold.js', 'addon/search/match-highlighter.js', '/editor-plus.js'];
   let prev = html.indexOf('/vendor/codemirror/lib/codemirror.min.js');
   assert.ok(prev > 0);
   for (const t of tags) {
@@ -1652,6 +1652,7 @@ test('index.html loads the editor extras after CodeMirror and before the app scr
     assert.ok(i > prev, `${t} should load after the previous tag`);
     prev = i;
   }
+  assert.ok(!html.includes('annotatescrollbar.js'), 'the find bar draws its own match ticks; annotatescrollbar is not loaded');
   const pgTx = html.indexOf('src="/pg-tx-ui.js"');
   assert.ok(pgTx > 0 && pgTx < prev, 'editor-plus.js after pg-tx-ui.js');
   const inline = html.indexOf('<script>', prev);

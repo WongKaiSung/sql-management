@@ -50,7 +50,6 @@ test('server serves the application, status, and local runtime assets', { timeou
     '/vendor/codemirror/lib/codemirror.js',
     '/vendor/codemirror/addon/fold/foldgutter.js',
     '/vendor/codemirror/addon/search/match-highlighter.js',
-    '/vendor/codemirror/addon/scroll/annotatescrollbar.js',
     '/editor-plus.js',
     '/vendor/sql-formatter/dist/sql-formatter.min.js',
     chartAsset,

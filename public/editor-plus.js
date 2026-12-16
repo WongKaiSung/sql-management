@@ -187,7 +187,9 @@
       '.ep-match{background:var(--yellow-dim);border-radius:2px}',
       '.ep-match-current{outline:1px solid var(--blue)}',
       '.ep-scope{background:var(--blue-dim)}',
-      '.ep-match-tick{background:var(--yellow);opacity:.85}',
+      '.ep-ticks{position:absolute;top:0;right:0;bottom:0;width:6px;z-index:7;pointer-events:none}',
+      '.ep-match-tick{position:absolute;left:0;right:0;height:2px;background:var(--yellow);opacity:.9}',
+      '.ep-match-tick-current{height:3px;background:var(--blue);opacity:1}',
     ].join('\n');
     document.head.appendChild(st);
   }
@@ -254,7 +256,7 @@
 
     if (CodeMirror.optionHandlers.highlightSelectionMatches) {
       cm.setOption('highlightSelectionMatches', s.highlight
-        ? { minChars: 2, wordsOnly: true, showToken: false, annotateScrollbar: false } : false);
+        ? { minChars: 2, wordsOnly: true, showToken: false } : false);
     }
 
     if (s.fold && CodeMirror.fold && CodeMirror.optionHandlers.foldGutter) {
@@ -311,6 +313,18 @@
     return { line: lo, ch: index - starts[lo] };
   }
 
+  // Where offset i lands after sorted, non-overlapping edits {start, end, text}: inside an edit
+  // (or at its start) -> the start of its new text; at or after its end -> shifted by its change.
+  function mapIndex(i, edits) {
+    let delta = 0;
+    for (const e of edits) {
+      if (i < e.start) break;
+      if (i < e.end) return e.start + delta;
+      delta += e.text.length - (e.end - e.start);
+    }
+    return i + delta;
+  }
+
   // Folded code hides a match or line: open the folds that cover it.
   function unfoldAt(cm, from, to) {
     cm.findMarks(from, to).forEach((mk) => { if (mk.__isFold) mk.clear(); });
@@ -346,11 +360,12 @@
       el: null, mode: null, last: '', replaceText: '',
       opts: { caseSensitive: false, wholeWord: false, regex: false },
       matches: [], truncated: false, error: null, cur: -1, starts: [0],
-      marks: [], curMark: null, ticks: null, scope: null, timer: 0,
+      marks: [], curMark: null, strip: null, scope: null, timer: 0,
     };
     const $ = (sel) => s.el.querySelector(sel);
     const cursorIndex = () => cm.indexFromPos(cm.getCursor('from'));
     const onChanges = () => { if (s.mode && s.mode !== 'goto') schedule(); };
+    const onRefresh = () => { if (s.strip) drawTicks(); };
 
     function build() {
       const el = document.createElement('div');
@@ -369,6 +384,7 @@
       el.addEventListener('mousemove', (e) => e.stopPropagation());
       cm.getWrapperElement().appendChild(el);
       cm.on('changes', onChanges);
+      cm.on('refresh', onRefresh);
       s.el = el;
     }
 
@@ -411,6 +427,7 @@
       if (!s.el) return;
       clearTimeout(s.timer); s.timer = 0;
       cm.off('changes', onChanges);
+      cm.off('refresh', onRefresh);
       clearHighlights();
       setScope(false);
       s.replaceText = $('.ep-replace-input').value;
@@ -451,7 +468,7 @@
       const found = re && range !== null
         ? findMatches(text, re, { from: range ? range.from : 0, to: range ? range.to : undefined, max })
         : { matches: [], truncated: false };
-      return { matches: found.matches, truncated: found.truncated, error, starts: lineStarts(text) };
+      return { matches: found.matches, truncated: found.truncated, error, text, starts: lineStarts(text) };
     }
 
     // Current = first match that ends after `at` (so a match holding the cursor counts),
@@ -478,15 +495,17 @@
     }
     function clearHighlights() {
       cm.operation(clearMarks);
-      if (s.ticks) { s.ticks.clear(); s.ticks = null; }
+      if (s.strip) { s.strip.remove(); s.strip = null; }
       Object.assign(s, { matches: [], truncated: false, error: null, cur: -1 });
     }
     function markCurrent() {
       if (s.curMark) { s.curMark.clear(); s.curMark = null; }
       const m = s.matches[s.cur];
-      if (!m) return;
-      const cls = s.cur < FIND_MAX_MARKS ? 'ep-match-current' : 'ep-match ep-match-current';
-      s.curMark = cm.markText(posAt(s.starts, m.start), posAt(s.starts, m.end), { className: cls });
+      if (m) {
+        const cls = s.cur < FIND_MAX_MARKS ? 'ep-match-current' : 'ep-match ep-match-current';
+        s.curMark = cm.markText(posAt(s.starts, m.start), posAt(s.starts, m.end), { className: cls });
+      }
+      placeCurrentTick();
     }
     function draw() {
       const ms = s.matches;
@@ -497,10 +516,41 @@
         }
         markCurrent();
       });
-      if (typeof cm.annotateScrollbar === 'function') {
-        if (!s.ticks) s.ticks = cm.annotateScrollbar({ className: 'ep-match-tick', listenForChanges: false });
-        s.ticks.update(ms.map((m) => ({ from: posAt(s.starts, m.start), to: posAt(s.starts, m.end) })));
+      drawTicks();
+    }
+
+    // Match ticks along the right edge, drawn here because CodeMirror's annotatescrollbar
+    // draws nothing in this app (its CSS leaves CodeMirror measuring a 0px scrollbar).
+    // One tick per match line, one per pixel row; the strip ignores the pointer.
+    function tickTop(line, total, height) {
+      return Math.max(0, Math.min(height - 2, Math.round(cm.heightAtLine(line, 'local') / total * height)));
+    }
+    function drawTicks() {
+      if (!s.strip) {
+        s.strip = document.createElement('div');
+        s.strip.className = 'ep-ticks';
+        s.strip.setAttribute('aria-hidden', 'true');
+        cm.getWrapperElement().appendChild(s.strip);
       }
+      const height = s.strip.clientHeight, total = cm.getScrollInfo().height || 1;
+      const rows = new Set();
+      let prevLine = -1;
+      for (const m of s.matches) {
+        const line = posAt(s.starts, m.start).line;
+        if (line !== prevLine) rows.add(tickTop(line, total, height));
+        prevLine = line;
+      }
+      let html = '';
+      rows.forEach((top) => { html += `<div class="ep-match-tick" style="top:${top}px"></div>`; });
+      s.strip.innerHTML = html + '<div class="ep-match-tick ep-match-tick-current" hidden></div>';
+      placeCurrentTick();
+    }
+    function placeCurrentTick() {
+      const tick = s.strip && s.strip.lastElementChild;
+      if (!tick) return;
+      const m = s.matches[s.cur];
+      tick.hidden = !m;
+      if (m) tick.style.top = tickTop(posAt(s.starts, m.start).line, cm.getScrollInfo().height || 1, s.strip.clientHeight) + 'px';
     }
 
     function setCount(msg, isError) {
@@ -560,18 +610,26 @@
       if (s.cur >= 0) show(s.cur);
     }
 
-    // Every match (not only the first 10,000), last to first in one operation: one undo step.
+    // Every match (not only the first 10,000) as ONE replaceRange over first.start..last.end,
+    // the gaps between matches kept as they are: one change event (the app's change handlers
+    // run once, not once per match) and one undo step. Selections are mapped through the edits
+    // so they stay where they were rather than jumping to the end of the span.
     function replaceAll() {
       if (s.mode !== 'replace') return;
       flush();
       if (!s.matches.length) return;
       const all = collect(Infinity);
+      if (!all.matches.length) return;
       const rep = $('.ep-replace-input').value;
-      const edits = all.matches.map((m) => ({ from: posAt(all.starts, m.start), to: posAt(all.starts, m.end), text: expandReplacement(m, rep, s.opts.regex) }));
-      if (!edits.length) return;
+      const edits = all.matches.map((m) => ({ start: m.start, end: m.end, text: expandReplacement(m, rep, s.opts.regex) }));
+      const parts = [];
+      let at = edits[0].start;
+      for (const e of edits) { parts.push(all.text.slice(at, e.start), e.text); at = e.end; }
+      const sels = cm.listSelections().map((r) => [cm.indexFromPos(r.anchor), cm.indexFromPos(r.head)]);
       cm.operation(() => {
         clearMarks();
-        for (let i = edits.length - 1; i >= 0; i--) cm.replaceRange(edits[i].text, edits[i].from, edits[i].to, '+ep-replace');
+        cm.replaceRange(parts.join(''), posAt(all.starts, edits[0].start), posAt(all.starts, at), '+ep-replace');
+        cm.setSelections(sels.map(([a, h]) => ({ anchor: cm.posFromIndex(mapIndex(a, edits)), head: cm.posFromIndex(mapIndex(h, edits)) })), undefined, { scroll: false });
       });
       runSearch();
       if (typeof showToast === 'function') showToast(`Replaced ${edits.length}`, 'success');
