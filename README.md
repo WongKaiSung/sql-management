@@ -15,6 +15,7 @@ SQL Management is a self-hosted browser interface for working with Microsoft SQL
 - Schema browsing for tables, views, columns, procedures, and PostgreSQL functions, with a sidebar refresh that picks up newly created objects.
 - Query tabs, per-database auto-save, history, snippets, and saved-query tools.
 - Script templates (Snippets → Templates, or a table's `⋯` → Templates…): 23 ready-made scripts — joins, GROUP BY, CTEs, window functions, upserts, transactions — in the right SQL Server or PostgreSQL dialect, filled in with the chosen table's real columns, primary key and foreign-key join. Templates are inserted for review, never run.
+- Notepad++-style editor extras: a find/replace bar (match case, whole word, regex, in selection; Ctrl+F, Ctrl+H, F3 / Shift+F3), go to line (Ctrl+G), highlighting of the selected word's other matches, folding for parentheses, `BEGIN … END`, `CASE … END` and comments, and word wrap (Alt+Z) and show-whitespace toggles. Tools → Editor options… turns each one on or off, or all of them with one switch.
 - PostgreSQL manual transactions: run `BEGIN`, then statements, then `COMMIT` or `ROLLBACK` as separate runs in one tab, with a Commit/Rollback bar and automatic rollback when the tab sits idle or closes.
 - Quote- and comment-aware multi-statement batches with per-statement results.
 - Side-by-side result comparison, including positional and key-column matching.
