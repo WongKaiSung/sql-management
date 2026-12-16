@@ -7348,6 +7348,7 @@ document.addEventListener('keydown', e => {
   if (popover) { e.preventDefault(); popover.classList.remove('open'); return; }
   if (document.activeElement?.closest?.('.tab-bar')) return; // cancelling a tab rename
   if (typeof AC !== 'undefined' && AC.isOpen()) return;     // the editor closes its own suggestions
+  if (window.EditorPlus && EditorPlus.isFindOpenIn(area)) return; // the find bar closes itself first
   e.preventDefault();
   closeEditorFullscreen();
 }, true);

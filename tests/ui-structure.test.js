@@ -1665,3 +1665,13 @@ test('existing editor keys are unchanged', () => {
   const init = html.slice(html.indexOf('function initEditors()'), html.indexOf('function initEditors()') + 4000);
   for (const k of ["'Ctrl-Enter'", "'Shift-Ctrl-F'", "'Shift-Ctrl-E'"]) assert.equal(count(init, new RegExp(k, 'g')) >= 2, true, k);
 });
+
+test('full-window editor Esc leaves an open find bar to the editor extras', () => {
+  const html = readHtml();
+  const start = html.indexOf("if (e.key !== 'Escape' || !_editorFs || _resultsFs) return;");
+  assert.ok(start > 0, 'full-window editor Esc handler');
+  const body = html.slice(start, html.indexOf('}, true);', start));
+  const check = body.indexOf('if (window.EditorPlus && EditorPlus.isFindOpenIn(area)) return;');
+  assert.ok(check > 0, 'the handler asks EditorPlus whether a find bar is open');
+  assert.ok(check < body.indexOf('closeEditorFullscreen();'), 'before leaving full window');
+});

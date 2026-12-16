@@ -167,6 +167,27 @@
       '.CodeMirror-foldgutter-open,.CodeMirror-foldgutter-folded{color:var(--text-muted);cursor:pointer}',
       '.CodeMirror-foldgutter-open:hover,.CodeMirror-foldgutter-folded:hover{color:var(--text)}',
       '.CodeMirror-foldmarker{color:var(--text-muted);background:var(--surface);border:1px solid var(--border);border-radius:3px;padding:0 4px;margin:0 2px;font-family:inherit;text-shadow:none;cursor:pointer}',
+      '.ep-find{position:absolute;top:4px;right:18px;z-index:10;box-sizing:border-box;max-width:min(560px,calc(100% - 24px));display:flex;flex-direction:column;gap:4px;padding:4px 5px;background:var(--surface);color:var(--text);border:1px solid var(--border);border-radius:6px;box-shadow:var(--shadow-md);font-family:var(--font-ui,sans-serif);font-size:12px;line-height:1.4;cursor:default}',
+      '.ep-find-row{display:flex;align-items:center;gap:3px;min-width:0}',
+      '.ep-find:not([data-mode="replace"]) .ep-replace-row,.ep-find[data-mode="goto"] .ep-search-row,.ep-find:not([data-mode="goto"]) .ep-goto-row{display:none}',
+      '.ep-find input[type="text"]{flex:1 1 200px;width:200px;min-width:60px;height:24px;box-sizing:border-box;margin:0;padding:0 6px;background:var(--bg);color:var(--text);border:1px solid var(--border);border-radius:4px;font-family:"Cascadia Code","Fira Code",Consolas,monospace;font-size:12px}',
+      '.ep-find input[type="text"]:focus,.ep-find input[type="text"]:focus-visible{outline:none;border-color:var(--blue);box-shadow:var(--ring)}',
+      '.ep-find input.ep-invalid,.ep-find input.ep-invalid:focus{border-color:var(--red)}',
+      '.ep-find button{display:inline-flex;align-items:center;justify-content:center;flex:none;height:24px;min-width:24px;margin:0;padding:0 5px;background:transparent;color:var(--text-muted);border:1px solid transparent;border-radius:4px;font:inherit;cursor:pointer}',
+      '.ep-find button:hover{background:var(--surface2);color:var(--text)}',
+      '.ep-find button:focus-visible{outline:2px solid var(--blue);outline-offset:-2px}',
+      '.ep-find .ep-find-tog{font-family:"Cascadia Code","Fira Code",Consolas,monospace;font-size:11px}',
+      '.ep-find .ep-find-tog[aria-pressed="true"]{background:var(--blue-dim);color:var(--blue);border-color:var(--blue)}',
+      '.ep-find .ep-find-btn{background:var(--surface2);color:var(--text);border-color:var(--border);padding:0 8px}',
+      '.ep-find .ep-find-btn:hover{border-color:var(--text-muted)}',
+      '.ep-find-count{flex:none;min-width:64px;padding:0 4px;color:var(--text-muted);font-size:11px;text-align:center;white-space:nowrap}',
+      '.ep-find-count.ep-find-error{color:var(--red)}',
+      '.ep-find-scope{display:inline-flex;align-items:center;gap:4px;flex:none;padding:0 2px;color:var(--text-muted);font-size:11px;white-space:nowrap;cursor:pointer}',
+      '.ep-find-scope input{margin:0}',
+      '.ep-match{background:var(--yellow-dim);border-radius:2px}',
+      '.ep-match-current{outline:1px solid var(--blue)}',
+      '.ep-scope{background:var(--blue-dim)}',
+      '.ep-match-tick{background:var(--yellow);opacity:.85}',
     ].join('\n');
     document.head.appendChild(st);
   }
@@ -199,11 +220,12 @@
     if (cm.state.ep) return;
     injectStyles();
     cm.state.ep = {
-      keyMap: { 'Alt-Z': () => { setSettings({ wrap: !getSettings().wrap }); } },
+      keyMap: { 'Alt-Z': () => { setSettings({ wrap: !getSettings().wrap }); }, ...findKeys() },
       origGutters: cm.getOption('gutters'),
       wsOverlay,
       wsOn: false,
       keyOn: false,
+      findOn: false,
       find: null,
     };
     attached.add(cm);
@@ -221,6 +243,7 @@
     cm.setOption('lineWrapping', false);
     if (ep.wsOn) { cm.removeOverlay(ep.wsOverlay); ep.wsOn = false; }
     if (ep.keyOn) { cm.removeKeyMap(ep.keyMap); ep.keyOn = false; }
+    ep.findOn = false;
     if (ep.find && ep.find.close) ep.find.close();
   }
 
@@ -250,6 +273,9 @@
     if (s.whitespace && !ep.wsOn) { cm.addOverlay(ep.wsOverlay); ep.wsOn = true; }
     else if (!s.whitespace && ep.wsOn) { cm.removeOverlay(ep.wsOverlay); ep.wsOn = false; }
 
+    ep.findOn = !!s.find;
+    if (!s.find && ep.find) ep.find.close();
+
     if (!ep.keyOn) { cm.addKeyMap(ep.keyMap, true); ep.keyOn = true; }
   }
 
@@ -260,6 +286,425 @@
     cm.state.ep = null;
   }
 
+  // ---- Find / Replace bar and Go to line --------------------------------
+
+  const FIND_DELAY_MS = 120;
+  const FIND_MAX = 10000;
+  const FIND_MAX_MARKS = 1000;
+  const FIND_MARGIN_PX = 60;
+  const FIND_TOGGLES = [['caseSensitive', 'Aa', 'Match case'], ['wholeWord', 'ab', 'Whole word'], ['regex', '.*', 'Regular expression']];
+
+  // Start offset of every line of text ("\n"-joined, as cm.getValue gives it).
+  function lineStarts(text) {
+    const starts = [0];
+    for (let i = text.indexOf('\n'); i !== -1; i = text.indexOf('\n', i + 1)) starts.push(i + 1);
+    return starts;
+  }
+
+  // Offset -> {line, ch} by binary search; CodeMirror's posFromIndex walks every line from the top.
+  function posAt(starts, index) {
+    let lo = 0, hi = starts.length - 1;
+    while (lo < hi) {
+      const mid = (lo + hi + 1) >> 1;
+      if (starts[mid] <= index) lo = mid; else hi = mid - 1;
+    }
+    return { line: lo, ch: index - starts[lo] };
+  }
+
+  // Folded code hides a match or line: open the folds that cover it.
+  function unfoldAt(cm, from, to) {
+    cm.findMarks(from, to).forEach((mk) => { if (mk.__isFold) mk.clear(); });
+  }
+
+  function findBarHtml() {
+    const ico = typeof Ico !== 'undefined';
+    const close = `<button type="button" data-act="close" title="Close (Esc)" aria-label="Close">${ico ? Ico.svg('x', 'ico-sm') : '&times;'}</button>`;
+    const text = (cls, label, extra) => `<input type="text" class="${cls}" aria-label="${label}" spellcheck="false" autocomplete="off"${extra}>`;
+    return '<div class="ep-find-row ep-search-row">'
+      + text('ep-find-input', 'Find', ' placeholder="Find"')
+      + FIND_TOGGLES.map(([opt, label, title]) => `<button type="button" class="ep-find-tog" data-opt="${opt}" aria-pressed="false" title="${title}" aria-label="${title}">${label}</button>`).join('')
+      + '<span class="ep-find-count" aria-live="polite"></span>'
+      + `<button type="button" data-act="prev" title="Previous match (Shift+Enter)" aria-label="Previous match">${ico ? Ico.svg('arrow-up', 'ico-sm') : '&uarr;'}</button>`
+      + `<button type="button" data-act="next" title="Next match (Enter)" aria-label="Next match">${ico ? Ico.svg('arrow-down', 'ico-sm') : '&darr;'}</button>`
+      + close + '</div>'
+      + '<div class="ep-find-row ep-replace-row">'
+      + text('ep-replace-input', 'Replace', ' placeholder="Replace"')
+      + '<button type="button" class="ep-find-btn" data-act="replace">Replace</button>'
+      + '<button type="button" class="ep-find-btn" data-act="replaceAll">Replace all</button>'
+      + '<label class="ep-find-scope"><input type="checkbox" class="ep-scope-box">In selection</label></div>'
+      + '<div class="ep-find-row ep-goto-row">'
+      + text('ep-goto-input', 'Go to line', ' inputmode="numeric"')
+      + close + '</div>';
+  }
+
+  // One bar per editor, kept in cm.state.ep.find. It floats over the text (absolute, top-right
+  // of the CodeMirror wrapper), so editor height, the splitter and editorHeight:<side> never change.
+  // Showing a match moves the cursor to it but never selects it: Ctrl-Enter runs only the
+  // selection when there is one.
+  function createFindBar(cm) {
+    const s = {
+      el: null, mode: null, last: '', replaceText: '',
+      opts: { caseSensitive: false, wholeWord: false, regex: false },
+      matches: [], truncated: false, error: null, cur: -1, starts: [0],
+      marks: [], curMark: null, ticks: null, scope: null, timer: 0,
+    };
+    const $ = (sel) => s.el.querySelector(sel);
+    const cursorIndex = () => cm.indexFromPos(cm.getCursor('from'));
+    const onChanges = () => { if (s.mode && s.mode !== 'goto') schedule(); };
+
+    function build() {
+      const el = document.createElement('div');
+      el.className = 'ep-find';
+      el.setAttribute('role', 'search');
+      el.innerHTML = findBarHtml();
+      el.querySelectorAll('.ep-find-tog').forEach((b) => b.setAttribute('aria-pressed', String(s.opts[b.dataset.opt])));
+      el.querySelector('.ep-replace-input').value = s.replaceText;
+      el.addEventListener('keydown', onKey);
+      el.addEventListener('input', onInput);
+      el.addEventListener('click', onClick);
+      el.addEventListener('change', onScopeChange);
+      // Buttons act without taking focus from the find box or the editor.
+      el.addEventListener('mousedown', (e) => { if (e.target.closest('button')) e.preventDefault(); });
+      // The editor's hover tooltips read the text under the pointer, which the bar covers.
+      el.addEventListener('mousemove', (e) => e.stopPropagation());
+      cm.getWrapperElement().appendChild(el);
+      cm.on('changes', onChanges);
+      s.el = el;
+    }
+
+    // Selection on one line, else the word at the cursor, else the last search of this editor.
+    function seedText() {
+      if (cm.somethingSelected()) {
+        const sel = cm.getSelection();
+        if (!/[\r\n]/.test(sel)) return sel;
+      }
+      const w = cm.findWordAt(cm.getCursor());
+      const word = cm.getRange(w.anchor, w.head);
+      return /[\w\u00c0-\uffff]/.test(word) ? word : s.last;
+    }
+
+    function open(mode, seed) {
+      const text = seed ? seedText() : null;
+      if (!s.el) build();
+      s.mode = mode;
+      s.el.dataset.mode = mode;
+      s.el.setAttribute('aria-label', mode === 'goto' ? 'Go to line' : mode === 'replace' ? 'Find and replace' : 'Find');
+      if (mode !== 'replace') setScope(false);
+      if (mode === 'goto') {
+        clearTimeout(s.timer); s.timer = 0;
+        clearHighlights();
+        const input = $('.ep-goto-input');
+        input.placeholder = `Go to line (1–${cm.lineCount()})`;
+        input.value = '';
+        setInvalid(input, false);
+        input.focus({ preventScroll: true });
+        return;
+      }
+      const input = $('.ep-find-input');
+      if (text !== null) input.value = text;
+      input.focus({ preventScroll: true });
+      input.select();
+      runSearch();
+    }
+
+    function close() {
+      if (!s.el) return;
+      clearTimeout(s.timer); s.timer = 0;
+      cm.off('changes', onChanges);
+      clearHighlights();
+      setScope(false);
+      s.replaceText = $('.ep-replace-input').value;
+      s.el.remove();
+      s.el = null; s.mode = null;
+    }
+
+    function schedule() {
+      clearTimeout(s.timer);
+      s.timer = setTimeout(() => { s.timer = 0; runSearch(); }, FIND_DELAY_MS);
+    }
+    function flush() { if (s.timer) runSearch(); }
+
+    function setInvalid(input, bad) {
+      input.classList.toggle('ep-invalid', bad);
+      input.setAttribute('aria-invalid', String(bad));
+    }
+
+    // In selection: a marked range that follows edits. undefined = whole text, null = its text is gone.
+    function setScope(on) {
+      if (s.scope) { s.scope.clear(); s.scope = null; }
+      if (on && cm.somethingSelected()) {
+        s.scope = cm.markText(cm.getCursor('from'), cm.getCursor('to'), { className: 'ep-scope', inclusiveLeft: true, inclusiveRight: true });
+      }
+      if (s.el) $('.ep-scope-box').checked = !!s.scope;
+      return !!s.scope;
+    }
+    function scopeRange() {
+      if (!s.scope) return undefined;
+      const r = s.scope.find();
+      return r ? { from: cm.indexFromPos(r.from), to: cm.indexFromPos(r.to) } : null;
+    }
+
+    function collect(max) {
+      const text = cm.getValue('\n');
+      const { re, error } = buildSearchRegExp($('.ep-find-input').value, s.opts);
+      const range = scopeRange();
+      const found = re && range !== null
+        ? findMatches(text, re, { from: range ? range.from : 0, to: range ? range.to : undefined, max })
+        : { matches: [], truncated: false };
+      return { matches: found.matches, truncated: found.truncated, error, starts: lineStarts(text) };
+    }
+
+    // Current = first match that ends after `at` (so a match holding the cursor counts),
+    // or with startAfter the first one starting at or after it; wraps to the first.
+    function runSearch(at, startAfter) {
+      clearTimeout(s.timer); s.timer = 0;
+      if (!s.el || s.mode === 'goto') return;
+      const input = $('.ep-find-input');
+      const res = collect(FIND_MAX);
+      Object.assign(s, { matches: res.matches, truncated: res.truncated, error: res.error, starts: res.starts });
+      const from = at == null ? cursorIndex() : at;
+      const i = s.matches.findIndex((m) => (startAfter ? m.start >= from : m.end > from));
+      s.cur = s.matches.length ? Math.max(i, 0) : -1;
+      if (input.value) s.last = input.value;
+      setInvalid(input, !!s.error);
+      draw();
+      updateCount();
+    }
+
+    function clearMarks() {
+      s.marks.forEach((mk) => mk.clear());
+      if (s.curMark) s.curMark.clear();
+      s.marks = []; s.curMark = null;
+    }
+    function clearHighlights() {
+      cm.operation(clearMarks);
+      if (s.ticks) { s.ticks.clear(); s.ticks = null; }
+      Object.assign(s, { matches: [], truncated: false, error: null, cur: -1 });
+    }
+    function markCurrent() {
+      if (s.curMark) { s.curMark.clear(); s.curMark = null; }
+      const m = s.matches[s.cur];
+      if (!m) return;
+      const cls = s.cur < FIND_MAX_MARKS ? 'ep-match-current' : 'ep-match ep-match-current';
+      s.curMark = cm.markText(posAt(s.starts, m.start), posAt(s.starts, m.end), { className: cls });
+    }
+    function draw() {
+      const ms = s.matches;
+      cm.operation(() => {
+        clearMarks();
+        for (let i = 0; i < Math.min(ms.length, FIND_MAX_MARKS); i++) {
+          s.marks.push(cm.markText(posAt(s.starts, ms[i].start), posAt(s.starts, ms[i].end), { className: 'ep-match' }));
+        }
+        markCurrent();
+      });
+      if (typeof cm.annotateScrollbar === 'function') {
+        if (!s.ticks) s.ticks = cm.annotateScrollbar({ className: 'ep-match-tick', listenForChanges: false });
+        s.ticks.update(ms.map((m) => ({ from: posAt(s.starts, m.start), to: posAt(s.starts, m.end) })));
+      }
+    }
+
+    function setCount(msg, isError) {
+      const el = $('.ep-find-count');
+      el.textContent = msg;
+      el.classList.toggle('ep-find-error', isError);
+    }
+    function updateCount() {
+      const n = s.matches.length;
+      if (s.error) setCount(s.error, true);
+      else if (!$('.ep-find-input').value) setCount('', false);
+      else setCount(n ? `${s.cur + 1} of ${s.truncated ? FIND_MAX + '+' : n}` : 'No results', false);
+    }
+
+    // Cursor to the match start and scroll it into view; never a selection.
+    function show(i) {
+      const m = s.matches[i];
+      if (!m) return;
+      s.cur = i;
+      const from = posAt(s.starts, m.start), to = posAt(s.starts, m.end);
+      cm.operation(() => {
+        unfoldAt(cm, from, to);
+        cm.setCursor(from, null, { scroll: false });
+        cm.scrollIntoView({ from, to }, FIND_MARGIN_PX);
+        markCurrent();
+      });
+      updateCount();
+    }
+
+    // On the current match (cursor inside it): move one. Cursor elsewhere: nearest match that way.
+    function step(dir) {
+      if (!s.el || s.mode === 'goto') return;
+      flush();
+      const ms = s.matches, n = ms.length;
+      if (!n) return;
+      const at = cursorIndex(), cur = ms[s.cur];
+      let i;
+      if (cur && at >= cur.start && at <= cur.end) i = (s.cur + dir + n) % n;
+      else if (dir > 0) i = Math.max(ms.findIndex((m) => m.end > at), 0);
+      else {
+        i = n - 1;
+        for (let k = n - 1; k >= 0; k--) if (ms[k].start < at) { i = k; break; }
+      }
+      show(i);
+    }
+
+    function replaceOne() {
+      if (s.mode !== 'replace') return;
+      flush();
+      const m = s.matches[s.cur];
+      if (!m) return;
+      const from = posAt(s.starts, m.start), to = posAt(s.starts, m.end);
+      if (cm.getRange(from, to) !== m.text) { runSearch(); return; }
+      const text = expandReplacement(m, $('.ep-replace-input').value, s.opts.regex);
+      cm.replaceRange(text, from, to, '+ep-replace');
+      runSearch(m.start + text.length, true);
+      if (s.cur >= 0) show(s.cur);
+    }
+
+    // Every match (not only the first 10,000), last to first in one operation: one undo step.
+    function replaceAll() {
+      if (s.mode !== 'replace') return;
+      flush();
+      if (!s.matches.length) return;
+      const all = collect(Infinity);
+      const rep = $('.ep-replace-input').value;
+      const edits = all.matches.map((m) => ({ from: posAt(all.starts, m.start), to: posAt(all.starts, m.end), text: expandReplacement(m, rep, s.opts.regex) }));
+      if (!edits.length) return;
+      cm.operation(() => {
+        clearMarks();
+        for (let i = edits.length - 1; i >= 0; i--) cm.replaceRange(edits[i].text, edits[i].from, edits[i].to, '+ep-replace');
+      });
+      runSearch();
+      if (typeof showToast === 'function') showToast(`Replaced ${edits.length}`, 'success');
+    }
+
+    function gotoLine() {
+      const input = $('.ep-goto-input');
+      const line = parseGotoLine(input.value, cm.lineCount());
+      if (line === null) { setInvalid(input, true); return; }
+      cm.operation(() => {
+        unfoldAt(cm, { line, ch: 0 }, { line, ch: 0 });
+        cm.setCursor({ line, ch: 0 });
+        cm.scrollIntoView(null, cm.getScrollInfo().clientHeight / 2);
+      });
+      close();
+      cm.focus();
+    }
+
+    function onKey(e) {
+      if (e.isComposing) return;
+      const t = e.target;
+      if (e.key === 'Escape') { e.preventDefault(); close(); cm.focus(); return; }
+      if (e.key === 'F3') { e.preventDefault(); step(e.shiftKey ? -1 : 1); return; }
+      if (!e.altKey && !e.shiftKey && (e.ctrlKey || e.metaKey)) {
+        // the bar's own copies of the editor keys (Ctrl-H would open the browser history here)
+        const k = e.key.toLowerCase();
+        const mode = k === 'f' ? 'find' : e.ctrlKey && k === 'h' ? 'replace' : e.ctrlKey && k === 'g' ? 'goto' : '';
+        if (mode) { e.preventDefault(); open(mode, false); }
+        return;
+      }
+      if (e.key !== 'Enter' || e.altKey) return;
+      if (t.classList.contains('ep-find-input')) { e.preventDefault(); step(e.shiftKey ? -1 : 1); }
+      else if (t.classList.contains('ep-replace-input')) { e.preventDefault(); replaceOne(); }
+      else if (t.classList.contains('ep-goto-input')) { e.preventDefault(); gotoLine(); }
+    }
+
+    function onInput(e) {
+      if (e.target.classList.contains('ep-find-input')) schedule();
+      else if (e.target.classList.contains('ep-goto-input')) setInvalid(e.target, false);
+    }
+
+    function onClick(e) {
+      const b = e.target.closest('button');
+      if (!b) return;
+      const opt = b.dataset.opt, act = b.dataset.act;
+      if (opt) {
+        s.opts[opt] = !s.opts[opt];
+        b.setAttribute('aria-pressed', String(s.opts[opt]));
+        schedule();
+      } else if (act === 'prev' || act === 'next') step(act === 'next' ? 1 : -1);
+      else if (act === 'replace') replaceOne();
+      else if (act === 'replaceAll') replaceAll();
+      else if (act === 'close') { close(); cm.focus(); }
+    }
+
+    function onScopeChange(e) {
+      if (!e.target.classList.contains('ep-scope-box')) return;
+      const want = e.target.checked;
+      setScope(want);
+      runSearch();
+      if (want && !s.scope) setCount('Select text first', false);
+    }
+
+    return {
+      open, close, step,
+      isOpen: () => !!s.el,
+      mode: () => s.mode,
+      hasFocus: () => !!s.el && s.el.contains(document.activeElement),
+    };
+  }
+
+  function findBar(cm) {
+    const ep = cm && cm.state.ep;
+    if (!ep || !ep.findOn) return null;
+    return ep.find || (ep.find = createFindBar(cm));
+  }
+
+  function openFind(cm, opts) {
+    const f = findBar(cm);
+    if (f) f.open(opts && opts.replace ? 'replace' : 'find', true);
+    return !!f;
+  }
+
+  function openGoto(cm) {
+    const f = findBar(cm);
+    if (f) f.open('goto', false);
+    return !!f;
+  }
+
+  function closeFind(cm) {
+    const f = cm && cm.state.ep && cm.state.ep.find;
+    if (f) f.close();
+  }
+
+  // F3 / Shift-F3: next / previous, opening the bar first when it is closed.
+  function findStep(cm, dir) {
+    const f = findBar(cm);
+    if (!f) return false;
+    if (!f.isOpen() || f.mode() === 'goto') f.open('find', true);
+    f.step(dir);
+    return true;
+  }
+
+  // Is a find bar open inside el that takes the next key (focus in the bar or its editor)?
+  // The full-window editor asks this before Esc leaves full window.
+  function isFindOpenIn(el) {
+    if (!el || typeof el.contains !== 'function') return false;
+    return editors().some((cm) => {
+      const f = cm.state.ep && cm.state.ep.find;
+      return !!f && f.isOpen() && el.contains(cm.getWrapperElement()) && (f.hasFocus() || cm.hasFocus());
+    });
+  }
+
+  // Joins the Task 2 keymap (cm.addKeyMap(map, true)); every key passes through when find is off.
+  function findKeys() {
+    const pass = (done) => (done ? undefined : CodeMirror.Pass);
+    return {
+      'Ctrl-F': (cm) => pass(openFind(cm)),
+      'Cmd-F': (cm) => pass(openFind(cm)),
+      'Ctrl-H': (cm) => pass(openFind(cm, { replace: true })),
+      'F3': (cm) => pass(findStep(cm, 1)),
+      'Shift-F3': (cm) => pass(findStep(cm, -1)),
+      'Ctrl-G': (cm) => pass(openGoto(cm)),
+      'Esc': (cm) => {
+        const f = cm.state.ep && cm.state.ep.find;
+        // the editor's own Esc closes its suggestion list first
+        if (!f || !f.isOpen() || (typeof AC !== 'undefined' && AC.isOpen())) return CodeMirror.Pass;
+        f.close();
+        return undefined;
+      },
+    };
+  }
+
   if (typeof window !== 'undefined' && typeof CodeMirror === 'function') {
     CodeMirror.defineInitHook((cm) => {
       if (cm.getWrapperElement().closest('.cm-editor-wrap')) attach(cm);
@@ -267,5 +712,5 @@
   }
 
   return { STORAGE_KEY, DEFAULTS, buildSearchRegExp, findMatches, expandReplacement, parseGotoLine, sqlFoldRange,
-    getSettings, setSettings, attach, detach, editors };
+    getSettings, setSettings, attach, detach, editors, openFind, openGoto, closeFind, isFindOpenIn };
 }));
