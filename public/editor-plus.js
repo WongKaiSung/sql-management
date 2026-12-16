@@ -605,6 +605,7 @@
       const from = posAt(s.starts, m.start), to = posAt(s.starts, m.end);
       if (cm.getRange(from, to) !== m.text) { runSearch(); return; }
       const text = expandReplacement(m, $('.ep-replace-input').value, s.opts.regex);
+      cm.changeGeneration(true); // its own undo step: '+' origins otherwise merge within 1.25 s
       cm.replaceRange(text, from, to, '+ep-replace');
       runSearch(m.start + text.length, true);
       if (s.cur >= 0) show(s.cur);
@@ -626,6 +627,7 @@
       let at = edits[0].start;
       for (const e of edits) { parts.push(all.text.slice(at, e.start), e.text); at = e.end; }
       const sels = cm.listSelections().map((r) => [cm.indexFromPos(r.anchor), cm.indexFromPos(r.head)]);
+      cm.changeGeneration(true); // never merged with a Replace just before it
       cm.operation(() => {
         clearMarks();
         cm.replaceRange(parts.join(''), posAt(all.starts, edits[0].start), posAt(all.starts, at), '+ep-replace');

@@ -4479,7 +4479,7 @@ function initEditors() {
   applyTheme(localStorage.getItem(THEME_KEY) || 'system');
 
   msEditor.on('change', (cm, change) => {
-    AC.trigger(msEditor);
+    if (change.origin !== '+ep-replace') AC.trigger(msEditor); // no suggestions for find-bar replacements
     if (change.origin === '+input') { maybeAutofillInsert(msEditor); maybeAutofillJoin(msEditor); }
     scheduleLint('ms');
     if (runState.ms.lastQuery !== null && msEditor.getValue() !== runState.ms.lastQuery) {
@@ -4489,7 +4489,7 @@ function initEditors() {
     updateWorkspaceActions();
   });
   pgEditor.on('change', (cm, change) => {
-    AC.trigger(pgEditor);
+    if (change.origin !== '+ep-replace') AC.trigger(pgEditor); // no suggestions for find-bar replacements
     if (change.origin === '+input') { maybeAutofillInsert(pgEditor); maybeAutofillJoin(pgEditor); }
     scheduleLint('pg');
     if (runState.pg.lastQuery !== null && pgEditor.getValue() !== runState.pg.lastQuery) {
@@ -7718,8 +7718,8 @@ function createPanelEditor(id, engine) {
   });
   editors[id] = ed;
   editorSide.set(ed, id);
-  ed.on('change', () => {
-    AC.trigger(ed);
+  ed.on('change', (cm, change) => {
+    if (change.origin !== '+ep-replace') AC.trigger(ed); // no suggestions for find-bar replacements
     scheduleAutoSave(id);
     if (runState[id] && runState[id].lastQuery !== null && ed.getValue() !== runState[id].lastQuery) setRunState(id, 'modified');
     updateWorkspaceActions();

@@ -1676,3 +1676,15 @@ test('full-window editor Esc leaves an open find bar to the editor extras', () =
   assert.ok(check > 0, 'the handler asks EditorPlus whether a find bar is open');
   assert.ok(check < body.indexOf('closeEditorFullscreen();'), 'before leaving full window');
 });
+
+test('editor change handlers do not open autocomplete for find-bar replacements', () => {
+  const html = readHtml();
+  for (const head of ["msEditor.on('change', (cm, change) => {", "pgEditor.on('change', (cm, change) => {", "ed.on('change', (cm, change) => {"]) {
+    const at = html.indexOf(head);
+    assert.ok(at > 0, head);
+    const body = html.slice(at, html.indexOf('\n  });', at));
+    assert.match(body, /if \(change\.origin !== '\+ep-replace'\) AC\.trigger\(/, head);
+    assert.equal(count(body, /AC\.trigger\(/g), 1, head);
+    assert.match(body, /scheduleAutoSave\(/, `${head} still autosaves`);
+  }
+});
