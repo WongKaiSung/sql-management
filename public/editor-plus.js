@@ -765,6 +765,35 @@
     };
   }
 
+  // ---- Editor options dialog (Tools > Editor options…) ----
+  const OPTION_KEYS = ['enabled', 'find', 'highlight', 'fold', 'wrap', 'whitespace'];
+  function optionBoxes() {
+    return typeof document === 'undefined' ? [] : Array.from(document.querySelectorAll('#editorOptionsModal input[data-ep-setting]'));
+  }
+  function syncOptions() {
+    const s = getSettings();
+    optionBoxes().forEach((box) => {
+      const key = box.getAttribute('data-ep-setting');
+      box.checked = !!s[key];
+      box.disabled = key !== 'enabled' && !s.enabled;
+    });
+  }
+  function openOptions() {
+    syncOptions();
+    if (typeof openAppDialog === 'function') openAppDialog('editorOptionsModal');
+  }
+  if (typeof document !== 'undefined') {
+    const wire = () => optionBoxes().forEach((box) => {
+      box.addEventListener('change', () => {
+        const key = box.getAttribute('data-ep-setting');
+        if (OPTION_KEYS.indexOf(key) < 0) return;
+        setSettings({ [key]: box.checked });
+        syncOptions();
+      });
+    });
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', wire); else wire();
+  }
+
   if (typeof window !== 'undefined' && typeof CodeMirror === 'function') {
     CodeMirror.defineInitHook((cm) => {
       if (cm.getWrapperElement().closest('.cm-editor-wrap')) attach(cm);
@@ -772,5 +801,5 @@
   }
 
   return { STORAGE_KEY, DEFAULTS, buildSearchRegExp, findMatches, expandReplacement, parseGotoLine, sqlFoldRange,
-    getSettings, setSettings, attach, detach, editors, openFind, openGoto, closeFind, isFindOpenIn };
+    getSettings, setSettings, openOptions, attach, detach, editors, openFind, openGoto, closeFind, isFindOpenIn };
 }));

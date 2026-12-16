@@ -1688,3 +1688,28 @@ test('editor change handlers do not open autocomplete for find-bar replacements'
     assert.match(body, /scheduleAutoSave\(/, `${head} still autosaves`);
   }
 });
+
+test('Editor options: Tools menu item, dialog with six settings, shortcut rows', () => {
+  const html = readHtml();
+  assert.match(html, /<button type="button" role="menuitem" onclick="EditorPlus\.openOptions\(\)"><svg[^>]*><use href="#i-sliders-horizontal"\/><\/svg>Editor options…<\/button>/);
+  assert.match(html, /id="editorOptionsModal"[^>]*role="dialog"[^>]*aria-modal="true"[^>]*aria-labelledby="editorOptionsTitle"/);
+  assert.match(html, /<h3 id="editorOptionsTitle"[^>]*><svg class="ico ico-lg" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-sliders-horizontal"\/>/);
+  const labels = {
+    enabled: 'Notepad++ extras (master switch)',
+    find: 'Find / Replace (Ctrl+F, Ctrl+H, F3, Ctrl+G)',
+    highlight: 'Highlight matches of the selected word',
+    fold: 'Code folding',
+    wrap: 'Word wrap (Alt+Z)',
+    whitespace: 'Show whitespace',
+  };
+  for (const [key, text] of Object.entries(labels)) {
+    const re = new RegExp(`<label[^>]*><input type="checkbox" data-ep-setting="${key}"[^>]*>\\s*${text.replace(/[()+/]/g, '\\$&')}</label>`);
+    assert.match(html, re, key);
+  }
+  assert.match(html, /Off = the editor works exactly as before\./);
+  const table = html.match(/id="shortcutsModal"[\s\S]*?<\/table>/)[0];
+  for (const keys of [['Ctrl', 'F'], ['Ctrl', 'H'], ['F3'], ['Ctrl', 'G'], ['Alt', 'Z']]) {
+    const re = new RegExp(keys.map((k) => `<kbd>${k}</kbd>`).join('\\+'));
+    assert.match(table, re, keys.join('+'));
+  }
+});

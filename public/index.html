@@ -2529,6 +2529,7 @@ button.snippet-del { background: none; border: 0; }
       <button type="button" role="menuitem" onclick="openCompareTool()"><svg class="ico ico-sm" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-file-diff"/></svg>Text compare</button>
       <button type="button" role="menuitem" id="compareResultsBtn" onclick="openCompare()"><svg class="ico ico-sm" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-git-compare-arrows"/></svg>Compare results</button>
       <button type="button" role="menuitem" onclick="openSavedQueries()"><svg class="ico ico-sm" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-library-big"/></svg>Query library</button>
+      <button type="button" role="menuitem" onclick="EditorPlus.openOptions()"><svg class="ico ico-sm" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-sliders-horizontal"/></svg>Editor options…</button>
       <hr class="app-menu-sep" role="separator">
       <button type="button" role="menuitem" onclick="exportWorkspace()"><svg class="ico ico-sm" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-file-up"/></svg>Export workspace</button>
       <button type="button" role="menuitem" onclick="document.getElementById('workspaceImportInput').click()"><svg class="ico ico-sm" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-file-down"/></svg>Import workspace</button>
@@ -10957,8 +10958,30 @@ function applyWorkspaceImport(categories) {
         <tr><td><kbd>Shift</kbd>+<kbd>Ctrl</kbd>+<kbd>E</kbd></td><td>Expand <code>SELECT *</code> to column list</td></tr>
         <tr><td><svg class="ico ico-sm" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-list-tree"/></svg>Explain</td><td>Estimated plan (SQL Server) / <code>EXPLAIN</code> (PostgreSQL)</td></tr>
         <tr><td><svg class="ico ico-sm" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-chart-column"/></svg>Chart</td><td>Chart the current result set</td></tr>
+        <tr><td><kbd>Ctrl</kbd>+<kbd>F</kbd></td><td>Find in the editor (Replace with <kbd>Ctrl</kbd>+<kbd>H</kbd>)</td></tr>
+        <tr><td><kbd>Ctrl</kbd>+<kbd>H</kbd></td><td>Find and replace</td></tr>
+        <tr><td><kbd>F3</kbd> / <kbd>Shift</kbd>+<kbd>F3</kbd></td><td>Next / previous match</td></tr>
+        <tr><td><kbd>Ctrl</kbd>+<kbd>G</kbd></td><td>Go to line</td></tr>
+        <tr><td><kbd>Alt</kbd>+<kbd>Z</kbd></td><td>Toggle word wrap</td></tr>
         <tr><td><kbd>?</kbd></td><td>Show this shortcuts panel</td></tr>
       </tbody></table>
+    </div>
+  </div>
+</div>
+
+<div id="editorOptionsModal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="editorOptionsTitle" tabindex="-1" style="display:none" onclick="if(event.target===this)closeAppDialog('editorOptionsModal')">
+  <div class="modal" style="width:440px">
+    <div class="modal-header"><h3 id="editorOptionsTitle"><svg class="ico ico-lg" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-sliders-horizontal"/></svg>Editor options</h3><button class="btn btn-secondary btn-sm" aria-label="Close editor options" onclick="closeAppDialog('editorOptionsModal')"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-x"/></svg></button></div>
+    <div style="padding:8px 14px 16px;font-size:13px">
+      <label style="display:flex;gap:8px;align-items:center;padding:4px 0"><input type="checkbox" data-ep-setting="enabled">Notepad++ extras (master switch)</label>
+      <div style="font-size:11px;color:var(--text-muted);margin:0 0 8px 24px">Off = the editor works exactly as before.</div>
+      <div style="padding-left:24px">
+      <label style="display:flex;gap:8px;align-items:center;padding:4px 0"><input type="checkbox" data-ep-setting="find">Find / Replace (Ctrl+F, Ctrl+H, F3, Ctrl+G)</label>
+      <label style="display:flex;gap:8px;align-items:center;padding:4px 0"><input type="checkbox" data-ep-setting="highlight">Highlight matches of the selected word</label>
+      <label style="display:flex;gap:8px;align-items:center;padding:4px 0"><input type="checkbox" data-ep-setting="fold">Code folding</label>
+      <label style="display:flex;gap:8px;align-items:center;padding:4px 0"><input type="checkbox" data-ep-setting="wrap">Word wrap (Alt+Z)</label>
+      <label style="display:flex;gap:8px;align-items:center;padding:4px 0"><input type="checkbox" data-ep-setting="whitespace">Show whitespace</label>
+      </div>
     </div>
   </div>
 </div>
