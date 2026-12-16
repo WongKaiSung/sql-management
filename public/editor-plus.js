@@ -44,7 +44,7 @@
     if (!isRegex) return replacement;
     return replacement.replace(/\$(\$|&|\d{1,2}|<([^>]*)>)/g, (all, tok, name) => {
       if (tok === '$') return '$';
-      if (tok === '&') return match.text;
+      if (tok === '&' || Number(tok) === 0) return match.text; // $& and $0: the whole match
       if (name !== undefined) return match.named && match.named[name] !== undefined ? match.named[name] : '';
       const g = match.groups[Number(tok) - 1];
       return g === undefined ? '' : g;
@@ -100,21 +100,26 @@
     return out;
   }
 
-  // Block openers/closers of one line, in order.
-  function blockTokens(toks) {
+  // Block openers/closers of one line, in order. PL/pgSQL `END CASE` (only spaces between, same
+  // line) is one closer: its CASE does not open a new block. `END, CASE` stays two tokens.
+  function blockTokens(line, state) {
+    const toks = tokenizeLine(line, state);
     const res = [];
-    toks.forEach((t, idx) => {
-      const next = toks[idx + 1];
+    for (let idx = 0; idx < toks.length; idx++) {
+      const t = toks[idx], next = toks[idx + 1];
       if (t.word === 'CASE') res.push({ open: true, ch: t.ch, end: t.end });
       else if (t.word === 'BEGIN' && !(next && NOT_A_BLOCK.has(next.word))) res.push({ open: true, ch: t.ch, end: t.end });
-      else if (t.word === 'END' && !(next && NOT_A_CLOSER.has(next.word))) res.push({ open: false, ch: t.ch, end: t.end });
-    });
+      else if (t.word === 'END' && !(next && NOT_A_CLOSER.has(next.word))) {
+        res.push({ open: false, ch: t.ch, end: t.end });
+        if (next && next.word === 'CASE' && /^\s+$/.test(line.slice(t.end, next.ch))) idx++;
+      }
+    }
     return res;
   }
 
   function sqlFoldRange(getLine, lineCount, lineNo, startInComment) {
     const state = { comment: !!startInComment, str: false };
-    const first = blockTokens(tokenizeLine(getLine(lineNo) || '', state));
+    const first = blockTokens(getLine(lineNo) || '', state);
     const last = Math.min(lineCount, lineNo + MAX_FOLD_LINES + 1);
     for (let k = 0; k < first.length; k++) {
       if (!first[k].open) continue;
@@ -123,7 +128,7 @@
       for (let j = k + 1; j < first.length && depth > 0; j++) depth += first[j].open ? 1 : -1;
       if (depth === 0) continue;
       for (let ln = lineNo + 1; ln < last; ln++) {
-        for (const t of blockTokens(tokenizeLine(getLine(ln) || '', st))) {
+        for (const t of blockTokens(getLine(ln) || '', st)) {
           depth += t.open ? 1 : -1;
           if (depth === 0) return { from: { line: lineNo, ch: first[k].end }, to: { line: ln, ch: t.ch } };
         }
@@ -149,6 +154,26 @@
     return next;
   }
 
+  // Gutters with the fold gutter on the right of the line numbers. CodeMirror appends
+  // CodeMirror-linenumbers at the END when the list leaves it out, which would put it to the
+  // right of an appended fold gutter, so it is listed explicitly. orig is never changed.
+  function foldGutters(orig) {
+    const name = (g) => (typeof g === 'string' ? g : g && g.className);
+    const list = (orig || []).filter((g) => name(g) !== 'CodeMirror-foldgutter');
+    if (!list.some((g) => name(g) === 'CodeMirror-linenumbers')) list.push('CodeMirror-linenumbers');
+    return [...list, 'CodeMirror-foldgutter'];
+  }
+
+  // Find-bar keys by platform. On macOS CodeMirror binds Ctrl-F / Ctrl-H to emacs-style
+  // goCharRight / delCharBefore, and text boxes do the same, so a Mac gets only the Cmd keys
+  // (Cmd-Alt-F = replace, as in CodeMirror's own Mac keymap) and no go-to-line key.
+  function findKeyNames(mac) {
+    return mac
+      ? { 'Cmd-F': 'find', 'Cmd-Alt-F': 'replace' }
+      : { 'Ctrl-F': 'find', 'Cmd-F': 'find', 'Ctrl-H': 'replace', 'Ctrl-G': 'goto' };
+  }
+  const isMac = () => typeof navigator !== 'undefined' && /Mac/.test(navigator.platform || '');
+
   // ---- Attach / apply --------------------------------------------------
 
   const attached = new Set();
@@ -158,7 +183,8 @@
     const st = document.createElement('style');
     st.id = 'editor-plus-styles';
     st.textContent = [
-      '.cm-matchhighlight{background:var(--blue-dim);border-radius:2px}',
+      // an outline, no fill: a fill would look like the selection (--blue-dim)
+      '.cm-matchhighlight{box-shadow:inset 0 0 0 1px var(--text-muted);border-radius:2px}',
       '.cm-ep-space,.cm-ep-tab{position:relative}',
       '.cm-ep-space::before,.cm-ep-tab::before{position:absolute;left:0;top:0;color:var(--text-muted);opacity:.55;pointer-events:none}',
       '.cm-ep-space::before{content:"\\00b7";width:100%;text-align:center}',
@@ -184,9 +210,10 @@
       '.ep-find-count.ep-find-error{color:var(--red)}',
       '.ep-find-scope{display:inline-flex;align-items:center;gap:4px;flex:none;padding:0 2px;color:var(--text-muted);font-size:11px;white-space:nowrap;cursor:pointer}',
       '.ep-find-scope input{margin:0}',
+      // scope before match: a match inside the scope keeps its yellow
+      '.ep-scope{background:var(--surface2)}',
       '.ep-match{background:var(--yellow-dim);border-radius:2px}',
       '.ep-match-current{outline:1px solid var(--blue)}',
-      '.ep-scope{background:var(--blue-dim)}',
       '.ep-ticks{position:absolute;top:0;right:0;bottom:0;width:6px;z-index:7;pointer-events:none}',
       '.ep-match-tick{position:absolute;left:0;right:0;height:2px;background:var(--yellow);opacity:.9}',
       '.ep-match-tick-current{height:3px;background:var(--blue);opacity:1}',
@@ -194,7 +221,10 @@
     document.head.appendChild(st);
   }
 
+  // null when foldcode.js is missing; a fold helper whose addon did not load is left out.
   function makeRangeFinder() {
+    const fold = CodeMirror.fold;
+    if (!fold || typeof fold.combine !== 'function') return null;
     const sqlFold = (cm, start) => {
       const tok = cm.getTokenAt(CodeMirror.Pos(start.line, (cm.getLine(start.line).match(/^\s*/)[0].length) + 1));
       const trimmed = cm.getLine(start.line).trim();
@@ -202,14 +232,19 @@
       const r = sqlFoldRange((i) => cm.getLine(i), cm.lineCount(), start.line, startInComment);
       return r ? { from: CodeMirror.Pos(r.from.line, r.from.ch), to: CodeMirror.Pos(r.to.line, r.to.ch) } : null;
     };
-    return CodeMirror.fold.combine(CodeMirror.fold['brace-paren'] || CodeMirror.fold.brace, CodeMirror.fold.comment, sqlFold);
+    const finders = [fold['brace-paren'] || fold.brace, fold.comment, sqlFold].filter((f) => typeof f === 'function');
+    return finders.length ? fold.combine(...finders) : null;
   }
 
+  // One span per space / tab, so each gets its own glyph: without flattenSpans:false CodeMirror
+  // merges a run of same-style tokens into one span (one dot for four spaces).
   const wsOverlay = {
+    flattenSpans: false,
     token(stream) {
       const c = stream.next();
       if (c === ' ') return 'ep-space';
       if (c === '\t') return 'ep-tab';
+      stream.eatWhile(/[^ \t]/);
       return null;
     },
   };
@@ -259,9 +294,9 @@
         ? { minChars: 2, wordsOnly: true, showToken: false } : false);
     }
 
-    if (s.fold && CodeMirror.fold && CodeMirror.optionHandlers.foldGutter) {
-      const rangeFinder = makeRangeFinder();
-      cm.setOption('gutters', [...ep.origGutters, 'CodeMirror-foldgutter']);
+    const rangeFinder = s.fold && CodeMirror.optionHandlers.foldGutter ? makeRangeFinder() : null;
+    if (rangeFinder) {
+      cm.setOption('gutters', foldGutters(ep.origGutters));
       cm.setOption('foldOptions', { rangeFinder, widget: '…' });
       cm.setOption('foldGutter', { rangeFinder });
     } else if (cm.getOption('foldGutter')) {
@@ -446,7 +481,7 @@
       input.setAttribute('aria-invalid', String(bad));
     }
 
-    // In selection: a marked range that follows edits. undefined = whole text, null = its text is gone.
+    // In selection: a marked range that follows edits.
     function setScope(on) {
       if (s.scope) { s.scope.clear(); s.scope = null; }
       if (on && cm.somethingSelected()) {
@@ -455,17 +490,20 @@
       if (s.el) $('.ep-scope-box').checked = !!s.scope;
       return !!s.scope;
     }
+    // The scope's offsets, or undefined = whole text. setValue (tab switch, Format, history) or
+    // deleting the scoped text removes the mark: the box is unticked and the whole text searched.
     function scopeRange() {
       if (!s.scope) return undefined;
       const r = s.scope.find();
-      return r ? { from: cm.indexFromPos(r.from), to: cm.indexFromPos(r.to) } : null;
+      if (!r) { setScope(false); return undefined; }
+      return { from: cm.indexFromPos(r.from), to: cm.indexFromPos(r.to) };
     }
 
     function collect(max) {
       const text = cm.getValue('\n');
       const { re, error } = buildSearchRegExp($('.ep-find-input').value, s.opts);
       const range = scopeRange();
-      const found = re && range !== null
+      const found = re
         ? findMatches(text, re, { from: range ? range.from : 0, to: range ? range.to : undefined, max })
         : { matches: [], truncated: false };
       return { matches: found.matches, truncated: found.truncated, error, text, starts: lineStarts(text) };
@@ -597,6 +635,8 @@
       show(i);
     }
 
+    // Like Notepad++: a current match the cursor is not on (e.g. just found by typing, maybe off
+    // screen) is shown first; the next Replace replaces it.
     function replaceOne() {
       if (s.mode !== 'replace') return;
       flush();
@@ -604,6 +644,8 @@
       if (!m) return;
       const from = posAt(s.starts, m.start), to = posAt(s.starts, m.end);
       if (cm.getRange(from, to) !== m.text) { runSearch(); return; }
+      const at = cursorIndex();
+      if (at < m.start || at > m.end) { show(s.cur); return; }
       const text = expandReplacement(m, $('.ep-replace-input').value, s.opts.regex);
       cm.changeGeneration(true); // its own undo step: '+' origins otherwise merge within 1.25 s
       cm.replaceRange(text, from, to, '+ep-replace');
@@ -617,9 +659,12 @@
     // so they stay where they were rather than jumping to the end of the span.
     function replaceAll() {
       if (s.mode !== 'replace') return;
+      const scoped = !!s.scope;
       flush();
       if (!s.matches.length) return;
       const all = collect(Infinity);
+      // In selection lost its text since the count was drawn: show the whole-text count, replace nothing
+      if (scoped && !s.scope) { runSearch(); return; }
       if (!all.matches.length) return;
       const rep = $('.ep-replace-input').value;
       const edits = all.matches.map((m) => ({ start: m.start, end: m.end, text: expandReplacement(m, rep, s.opts.regex) }));
@@ -653,15 +698,15 @@
     function onKey(e) {
       if (e.isComposing) return;
       const t = e.target;
-      if (e.key === 'Escape') { e.preventDefault(); close(); cm.focus(); return; }
-      if (e.key === 'F3') { e.preventDefault(); step(e.shiftKey ? -1 : 1); return; }
-      if (!e.altKey && !e.shiftKey && (e.ctrlKey || e.metaKey)) {
-        // the bar's own copies of the editor keys (Ctrl-H would open the browser history here)
-        const k = e.key.toLowerCase();
-        const mode = k === 'f' ? 'find' : e.ctrlKey && k === 'h' ? 'replace' : e.ctrlKey && k === 'g' ? 'goto' : '';
-        if (mode) { e.preventDefault(); open(mode, false); }
-        return;
+      if (e.key === 'Escape') {
+        if (e.defaultPrevented) return; // already used, e.g. the full-window editor closed a popover
+        e.preventDefault(); close(); cm.focus(); return;
       }
+      if (e.key === 'F3') { e.preventDefault(); step(e.shiftKey ? -1 : 1); return; }
+      // the bar's own copies of the editor keys (Ctrl-H would open the browser history here)
+      const mode = CodeMirror.keyName && findKeyNames(isMac())[CodeMirror.keyName(e)];
+      if (mode) { e.preventDefault(); open(mode, false); return; }
+      if (!e.altKey && !e.shiftKey && (e.ctrlKey || e.metaKey)) return;
       if (e.key !== 'Enter' || e.altKey) return;
       if (t.classList.contains('ep-find-input')) { e.preventDefault(); step(e.shiftKey ? -1 : 1); }
       else if (t.classList.contains('ep-replace-input')) { e.preventDefault(); replaceOne(); }
@@ -748,13 +793,17 @@
   // Joins the Task 2 keymap (cm.addKeyMap(map, true)); every key passes through when find is off.
   function findKeys() {
     const pass = (done) => (done ? undefined : CodeMirror.Pass);
+    const actions = {
+      find: (cm) => pass(openFind(cm)),
+      replace: (cm) => pass(openFind(cm, { replace: true })),
+      goto: (cm) => pass(openGoto(cm)),
+    };
+    const keys = {};
+    Object.entries(findKeyNames(isMac())).forEach(([key, act]) => { keys[key] = actions[act]; });
     return {
-      'Ctrl-F': (cm) => pass(openFind(cm)),
-      'Cmd-F': (cm) => pass(openFind(cm)),
-      'Ctrl-H': (cm) => pass(openFind(cm, { replace: true })),
+      ...keys,
       'F3': (cm) => pass(findStep(cm, 1)),
       'Shift-F3': (cm) => pass(findStep(cm, -1)),
-      'Ctrl-G': (cm) => pass(openGoto(cm)),
       'Esc': (cm) => {
         const f = cm.state.ep && cm.state.ep.find;
         // the editor's own Esc closes its suggestion list first
@@ -801,5 +850,5 @@
   }
 
   return { STORAGE_KEY, DEFAULTS, buildSearchRegExp, findMatches, expandReplacement, parseGotoLine, sqlFoldRange,
-    getSettings, setSettings, openOptions, attach, detach, editors, openFind, openGoto, closeFind, isFindOpenIn };
+    foldGutters, findKeyNames, getSettings, setSettings, openOptions, attach, detach, editors, openFind, openGoto, closeFind, isFindOpenIn };
 }));

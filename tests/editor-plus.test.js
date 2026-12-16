@@ -43,6 +43,7 @@ test('replacement expansion', () => {
   assert.equal(EP.expandReplacement(m, '$1x', false), '$1x');
   assert.equal(EP.expandReplacement(m, '$1x', true), 'idx');
   assert.equal(EP.expandReplacement(m, '[$&]', true), '[cust_id]');
+  assert.equal(EP.expandReplacement(m, '[$0]', true), '[cust_id]');
   assert.equal(EP.expandReplacement(m, '$$', true), '$');
   assert.equal(EP.expandReplacement(m, '$9', true), '');
   assert.equal(EP.expandReplacement(m, '$<n>!', true), 'id!');
@@ -75,4 +76,53 @@ test('sqlFoldRange: nesting, strings, comments, PL/pgSQL END IF, BEGIN TRY', () 
   assert.equal(EP.sqlFoldRange(...L(['/* BEGIN', '*/ SELECT 1']), 0), null);
   assert.equal(EP.sqlFoldRange(...L(['  BEGIN still comment', '*/']), 0, true), null);
   assert.equal(EP.sqlFoldRange(...L(['BEGIN', '  SELECT 1']), 0), null);
+});
+test('sqlFoldRange: PL/pgSQL END CASE closes one CASE; END, CASE stays two tokens', () => {
+  const plpg = ['BEGIN', '  CASE x', '    WHEN 1 THEN y := 1;', '  END CASE;', 'END;'];
+  assert.deepEqual(EP.sqlFoldRange(...L(plpg), 0), { from: { line: 0, ch: 5 }, to: { line: 4, ch: 0 } });
+  assert.deepEqual(EP.sqlFoldRange(...L(plpg), 1), { from: { line: 1, ch: 6 }, to: { line: 3, ch: 2 } });
+  assert.deepEqual(EP.sqlFoldRange(...L(['BEGIN', '  CASE WHEN a THEN b := 1; END   CASE;', 'END;']), 0).to, { line: 2, ch: 0 });
+  const twoCases = ['SELECT CASE', '  WHEN a THEN 1', 'END, CASE', '  WHEN b THEN 2', 'END AS y'];
+  assert.deepEqual(EP.sqlFoldRange(...L(twoCases), 0), { from: { line: 0, ch: 11 }, to: { line: 2, ch: 0 } });
+  assert.deepEqual(EP.sqlFoldRange(...L(twoCases), 2), { from: { line: 2, ch: 9 }, to: { line: 4, ch: 0 } });
+});
+test('foldGutters: fold gutter right of the line numbers; input unchanged', () => {
+  const orig = [];
+  assert.deepEqual(EP.foldGutters(orig), ['CodeMirror-linenumbers', 'CodeMirror-foldgutter']);
+  assert.deepEqual(orig, []);
+  assert.deepEqual(EP.foldGutters(undefined), ['CodeMirror-linenumbers', 'CodeMirror-foldgutter']);
+  assert.deepEqual(EP.foldGutters(['lint', 'CodeMirror-linenumbers']), ['lint', 'CodeMirror-linenumbers', 'CodeMirror-foldgutter']);
+  assert.deepEqual(EP.foldGutters(['x', { className: 'CodeMirror-linenumbers' }, 'CodeMirror-foldgutter']),
+    ['x', { className: 'CodeMirror-linenumbers' }, 'CodeMirror-foldgutter']);
+  for (const g of [[], ['lint'], ['CodeMirror-linenumbers', 'lint']]) {
+    const out = EP.foldGutters(g);
+    const at = (n) => out.findIndex((x) => (typeof x === 'string' ? x : x.className) === n);
+    assert.ok(at('CodeMirror-linenumbers') >= 0 && at('CodeMirror-linenumbers') < at('CodeMirror-foldgutter'), JSON.stringify(g));
+  }
+});
+test('findKeyNames: Mac keeps CodeMirror\'s emacs-style Ctrl keys', () => {
+  assert.deepEqual(EP.findKeyNames(false), { 'Ctrl-F': 'find', 'Cmd-F': 'find', 'Ctrl-H': 'replace', 'Ctrl-G': 'goto' });
+  const mac = EP.findKeyNames(true);
+  for (const k of ['Ctrl-F', 'Ctrl-H', 'Ctrl-G']) assert.equal(mac[k], undefined, k);
+  assert.equal(mac['Cmd-F'], 'find');
+  assert.equal(mac['Cmd-Alt-F'], 'replace');
+});
+test('getSettings falls back to the defaults', () => {
+  const had = Object.prototype.hasOwnProperty.call(globalThis, 'localStorage');
+  const saved = globalThis.localStorage;
+  const use = (getItem) => { globalThis.localStorage = { getItem, setItem() {} }; return EP.getSettings(); };
+  try {
+    for (const [label, raw] of [['missing key', null], ['null', 'null'], ['bad JSON', '{oops'], ['array', '[1]'], ['number', '7'], ['string', '"x"']]) {
+      assert.deepEqual(use((k) => (k === EP.STORAGE_KEY ? raw : null)), EP.DEFAULTS, label);
+    }
+    assert.deepEqual(use(() => { throw new Error('denied'); }), EP.DEFAULTS, 'throwing storage');
+    assert.deepEqual(use(() => '{"wrap":true,"fold":false}'), { ...EP.DEFAULTS, wrap: true, fold: false }, 'partial object');
+    const s = use(() => null);
+    s.enabled = false;
+    assert.equal(EP.DEFAULTS.enabled, true, 'a copy, not DEFAULTS itself');
+    delete globalThis.localStorage;
+    assert.deepEqual(EP.getSettings(), EP.DEFAULTS, 'no localStorage at all');
+  } finally {
+    if (had) globalThis.localStorage = saved; else delete globalThis.localStorage;
+  }
 });

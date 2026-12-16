@@ -1691,7 +1691,7 @@ test('editor change handlers do not open autocomplete for find-bar replacements'
 
 test('Editor options: Tools menu item, dialog with six settings, shortcut rows', () => {
   const html = readHtml();
-  assert.match(html, /<button type="button" role="menuitem" onclick="EditorPlus\.openOptions\(\)"><svg[^>]*><use href="#i-sliders-horizontal"\/><\/svg>Editor options…<\/button>/);
+  assert.match(html, /<button type="button" role="menuitem" onclick="window\.EditorPlus && EditorPlus\.openOptions\(\)"><svg[^>]*><use href="#i-sliders-horizontal"\/><\/svg>Editor options…<\/button>/);
   assert.match(html, /id="editorOptionsModal"[^>]*role="dialog"[^>]*aria-modal="true"[^>]*aria-labelledby="editorOptionsTitle"/);
   assert.match(html, /<h3 id="editorOptionsTitle"[^>]*><svg class="ico ico-lg" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-sliders-horizontal"\/>/);
   const labels = {
